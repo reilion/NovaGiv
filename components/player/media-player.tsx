@@ -42,8 +42,9 @@ import { formatStreamDate, formatStreamRange } from "@/lib/stream-date";
 import { formatLikesLabel, formatViews, formatViewsLabel } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
-  isEpisodic,
+  canHoldVideoList,
   MEDIA_STATUS_LABELS,
+  playsFromList,
   MEDIA_TYPE_TAGS,
   totalLikesOf,
   totalViewsOf,
@@ -173,7 +174,29 @@ export function MediaPlayer({
   headerActions,
   videoClassName,
 }: MediaPlayerProps) {
-  const episodic = isEpisodic(item.type);
+  // A series, or a movie collection holding several movies: both play from
+  // the list. Only the words differ — «Película 2» instead of «Episodio 2».
+  const episodic = playsFromList(item.type, item.episodes?.length ?? 0);
+  const movieList = canHoldVideoList(item.type);
+  const words = movieList
+    ? {
+        one: "Película",
+        many: "Películas",
+        short: "#",
+        lower: "película",
+        allOf: "todas las películas",
+        first: "Esta es la primera película",
+        last: "Esta es la última película",
+      }
+    : {
+        one: "Episodio",
+        many: "Episodios",
+        short: "Ep. ",
+        lower: "episodio",
+        allOf: "todos los episodios",
+        first: "Este es el primer episodio",
+        last: "Este es el último episodio",
+      };
   const seasons = useMemo(() => groupBySeason(item.episodes ?? []), [item.episodes]);
 
   // Autoplay is part of this state, not separate, because it describes *how*
@@ -357,7 +380,8 @@ export function MediaPlayer({
         )}
         {episodic && activeEpisode && (
           <span className="label-caps rounded-lg bg-neon/15 px-2.5 py-1.5 text-neon">
-            {seasons.length > 1 && `T${activeEpisode.seasonNumber ?? 1} · `}Ep.{" "}
+            {seasons.length > 1 && `T${activeEpisode.seasonNumber ?? 1} · `}
+            {words.short}
             {activeEpisode.episodeNumber}
             {orderedEpisodes.length > 0 && ` / ${orderedEpisodes.length}`}
           </span>
@@ -373,17 +397,17 @@ export function MediaPlayer({
               size="sm"
               disabled={!previousEpisode}
               onClick={() => previousEpisode && goToEpisode(previousEpisode)}
-              aria-label="Episodio anterior"
+              aria-label={`${words.one} anterior`}
               aria-keyshortcuts="ArrowLeft"
               title={
                 previousEpisode
                   ? `Anterior: ${previousEpisode.title} (←)`
-                  : "Este es el primer episodio"
+                  : words.first
               }
               className="label-code"
             >
               <ChevronLeft className="size-4" />
-              {previousEpisode && <span>Ep. {previousEpisode.episodeNumber}</span>}
+              {previousEpisode && <span>{words.short}{previousEpisode.episodeNumber}</span>}
             </Button>
             <span className="hidden h-4 w-px bg-outline-variant sm:block" aria-hidden />
             <Button
@@ -392,10 +416,12 @@ export function MediaPlayer({
               size="sm"
               disabled={!nextEpisode}
               onClick={() => nextEpisode && goToEpisode(nextEpisode)}
-              aria-label="Episodio siguiente"
+              aria-label={`${words.one} siguiente`}
               aria-keyshortcuts="ArrowRight"
               title={
-                nextEpisode ? `Siguiente: ${nextEpisode.title} (→)` : "Este es el último episodio"
+                nextEpisode
+                  ? `Siguiente: ${nextEpisode.title} (→)`
+                  : words.last
               }
               // Phones: the step forward is the one the thumb is after.
               className={cn(
@@ -404,7 +430,7 @@ export function MediaPlayer({
                   "max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90"
               )}
             >
-              {nextEpisode && <span>Ep. {nextEpisode.episodeNumber}</span>}
+              {nextEpisode && <span>{words.short}{nextEpisode.episodeNumber}</span>}
               <ChevronRight className="size-4" />
             </Button>
           </div>
@@ -489,7 +515,7 @@ export function MediaPlayer({
             </Heading>
             {episodic && activeEpisode && (
               <p className="mt-1 text-base font-medium text-primary">
-                Episodio {activeEpisode.episodeNumber}: {activeEpisode.title}
+                {words.one} {activeEpisode.episodeNumber}: {activeEpisode.title}
               </p>
             )}
           </div>
@@ -509,7 +535,7 @@ export function MediaPlayer({
             {totalLikes > 0 && (
               <InfoTile
                 icon={<Heart className="size-4 fill-live text-live" />}
-                title={episodic ? "Suma de los me gusta de todos los episodios" : undefined}
+                title={episodic ? `Suma de los me gusta de ${words.allOf}` : undefined}
               >
                 {formatLikesLabel(totalLikes)}
               </InfoTile>
@@ -519,7 +545,7 @@ export function MediaPlayer({
             {totalViews !== undefined && (
               <InfoTile
                 icon={<Eye className="size-4 text-muted-foreground" />}
-                title={episodic ? "Suma de las vistas de todos los episodios" : undefined}
+                title={episodic ? `Suma de las vistas de ${words.allOf}` : undefined}
               >
                 {formatViewsLabel(totalViews)} <span className="text-outline">(solo admin)</span>
               </InfoTile>
@@ -592,7 +618,7 @@ export function MediaPlayer({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-xl font-semibold text-foreground sm:text-lg sm:font-bold">
           <ListVideo className="hidden size-5 text-primary sm:block" />
-          Episodios
+          {words.many}
           <span className="label-code rounded bg-surface-high px-1.5 py-0.5 text-muted-foreground">
             {searching ? `${visibleCount} de ${orderedEpisodes.length}` : orderedEpisodes.length}
           </span>
@@ -635,8 +661,8 @@ export function MediaPlayer({
           <Input
             value={episodeQuery}
             onChange={(event) => setEpisodeQuery(event.target.value)}
-            placeholder="Buscar episodio por número, título o fecha…"
-            aria-label="Buscar dentro de los episodios"
+            placeholder={`Buscar ${words.lower} por número, título o fecha…`}
+            aria-label={`Buscar dentro de ${words.allOf.replace(/^tod[ao]s /, "")}`}
             className="h-10 border-transparent bg-surface pl-9 text-sm dark:bg-surface sm:h-9"
           />
         </div>
@@ -644,7 +670,7 @@ export function MediaPlayer({
 
       {visibleCount === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
-          Ningún episodio coincide con «{episodeQuery.trim()}».
+          {movieList ? "Ninguna película" : "Ningún episodio"} coincide con «{episodeQuery.trim()}».
         </p>
       ) : (
         <div
@@ -723,7 +749,7 @@ export function MediaPlayer({
                             </span>
                           )}
                           <span className="label-caps truncate text-outline">
-                            Episodio {episode.episodeNumber}
+                            {words.one} {episode.episodeNumber}
                           </span>
                         </span>
                         {episode.streamedAt && (

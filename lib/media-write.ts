@@ -182,11 +182,18 @@ export async function writeMediaItem(
     .map((episode) => episode.claimedFromEpisodeId)
     .filter((id): id is string => Boolean(id));
 
+  const claimedItems = input.episodes
+    .map((episode) => episode.claimedFromMediaItemId)
+    .filter((id): id is string => Boolean(id) && id !== input.id);
+
   const { data, error } = await supabase.rpc("save_media_item", {
     p_id: input.id ?? null,
     p_item: item,
     p_episodes: episodes,
     p_claimed: claimed,
+    // Only sent when used, so a database still on the 4-argument version of the
+    // function keeps saving everything else.
+    ...(claimedItems.length > 0 ? { p_claimed_items: claimedItems } : {}),
   });
 
   if (error) {

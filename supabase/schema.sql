@@ -1284,11 +1284,20 @@ grant execute on function public.catalog_facets() to anon, authenticated;
 -- p_episodes: [{ episode_number, season_number, title, okru_embed_url,
 --   duration, thumbnail_url, streamed_at }], already normalized.
 -- p_claimed: ids of episode rows in OTHER collections that now live here.
+-- p_claimed_items: ids of single-video collections (a movie, a karaoke…)
+--   merged into this one as an entry of its list. Each is deleted here — it
+--   would be left with no video — after its plays move onto the new entry.
+--
+-- The 4-argument version came first; dropped so the two can't coexist as
+-- overloads and PostgREST always resolves to this one.
+drop function if exists public.save_media_item(uuid, jsonb, jsonb, uuid[]);
+
 create or replace function public.save_media_item(
   p_id uuid,
   p_item jsonb,
   p_episodes jsonb default '[]'::jsonb,
-  p_claimed uuid[] default '{}'
+  p_claimed uuid[] default '{}',
+  p_claimed_items uuid[] default '{}'
 )
 returns uuid
 language plpgsql
@@ -1382,12 +1391,20 @@ begin
   select coalesce(jsonb_object_agg(t.url, t.views), '{}'::jsonb)
   into v_views
   from (
-    select e.okru_embed_url as url, max(e.view_count) as views
-    from episodes e
-    where e.okru_embed_url in (
+    select v.url, max(v.views) as views
+    from (
+      select e.okru_embed_url as url, e.view_count as views
+      from episodes e
+      union all
+      -- A merged movie kept its plays on the item itself.
+      select m.okru_embed_url, m.view_count
+      from media_items m
+      where m.id = any(p_claimed_items) and m.id <> v_id and m.okru_embed_url is not null
+    ) v
+    where v.url in (
       select ep->>'okru_embed_url' from jsonb_array_elements(p_episodes) ep
     )
-    group by e.okru_embed_url
+    group by v.url
   ) t;
 
   delete from episodes where media_item_id = v_id;
@@ -1429,12 +1446,20 @@ begin
     end loop;
   end if;
 
+  -- Merged single-video collections: their only video lives here now.
+  if coalesce(array_length(p_claimed_items, 1), 0) > 0 then
+    delete from media_items
+    where id = any(p_claimed_items)
+      and id <> v_id
+      and not exists (select 1 from episodes e where e.media_item_id = media_items.id);
+  end if;
+
   return v_id;
 end;
 $$;
 
-revoke all on function public.save_media_item(uuid, jsonb, jsonb, uuid[]) from public, anon;
-grant execute on function public.save_media_item(uuid, jsonb, jsonb, uuid[]) to authenticated;
+revoke all on function public.save_media_item(uuid, jsonb, jsonb, uuid[], uuid[]) from public, anon;
+grant execute on function public.save_media_item(uuid, jsonb, jsonb, uuid[], uuid[]) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Rate limiting (shared across server instances)

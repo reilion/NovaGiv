@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 import { getMediaBySlug } from "@/lib/queries";
 import { formatStreamRange } from "@/lib/stream-date";
 import { formatViewsLabel } from "@/lib/text";
-import { isEpisodic, MEDIA_TYPE_LABELS, totalViewsOf } from "@/types/media";
+import { canHoldVideoList, MEDIA_TYPE_LABELS, playsFromList, totalViewsOf } from "@/types/media";
 
 export const alt = "Ficha del título en NovaGiv";
 export const size = { width: 1200, height: 630 };
@@ -83,7 +83,9 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
 
   const facts = [
     MEDIA_TYPE_LABELS[item.type],
-    isEpisodic(item.type) ? `${episodeCount} episodios` : item.duration,
+    playsFromList(item.type, episodeCount)
+      ? `${episodeCount} ${canHoldVideoList(item.type) ? "películas" : "episodios"}`
+      : item.duration,
     item.year ? String(item.year) : undefined,
   ].filter(Boolean) as string[];
 

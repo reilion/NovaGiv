@@ -64,6 +64,7 @@ const episodeSchema = z.object({
   thumbnailUrl,
   streamedAt: streamDate,
   claimedFromEpisodeId: z.uuid().optional(),
+  claimedFromMediaItemId: z.uuid().optional(),
 });
 
 /** Carried through unchanged — see CutEpisode. The form never edits these. */

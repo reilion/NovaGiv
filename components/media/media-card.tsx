@@ -7,7 +7,8 @@ import { formatStreamRange } from "@/lib/stream-date";
 import { formatLikesLabel, formatViews, formatViewsLabel } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
-  isEpisodic,
+  canHoldVideoList,
+  playsFromList,
   MEDIA_STATUS_LABELS,
   MEDIA_TYPE_TAGS,
   type CatalogCard,
@@ -32,9 +33,10 @@ interface MediaCardProps {
  * while the catalog underneath keeps its filters and scroll position.
  */
 export function MediaCard({ item }: MediaCardProps) {
-  const episodic = isEpisodic(item.type);
   const { episodeCount, matchedEpisodes, views, likes, watched, isNew } = item;
   const matched = matchedEpisodes > 0;
+  // A movie collection holding several movies counts them like a series.
+  const episodic = playsFromList(item.type, episodeCount);
 
   // A collection can be here because one of its streams matched, not its title.
   // Saying which, and opening straight at it, is the difference between finding
@@ -121,7 +123,11 @@ export function MediaCard({ item }: MediaCardProps) {
             )}
           </span>
           <span className="shrink-0 font-semibold">
-            {episodic ? `${episodeCount} ep.` : item.duration}
+            {episodic
+              ? canHoldVideoList(item.type)
+                ? `${episodeCount} películas`
+                : `${episodeCount} ep.`
+              : item.duration}
           </span>
         </div>
       </AspectRatio>

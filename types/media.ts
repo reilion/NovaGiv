@@ -182,6 +182,12 @@ export interface EpisodeInput {
    * one is saved, so a video never ends up in two places.
    */
   claimedFromEpisodeId?: string;
+  /**
+   * Set when the video was a single-video collection of its own (a movie, a
+   * karaoke…) merged into this one: that collection is deleted when this one is
+   * saved — it would be left with no video — and its plays come along.
+   */
+  claimedFromMediaItemId?: string;
 }
 
 /**
@@ -306,4 +312,28 @@ export function totalLikesOf(item: MediaItem): number {
 /** Media types that open the episode/season browser instead of playing directly. */
 export function isEpisodic(type: MediaType): boolean {
   return type === "series" || type === "anime";
+}
+
+/**
+ * Types that may also be a collection of several videos when the admin wants
+ * one — a saga of movies in a single card. Without a video list they stay a
+ * single video stored on the item itself.
+ */
+export function canHoldVideoList(type: MediaType): boolean {
+  return type === "movie";
+}
+
+/**
+ * Whether a collection plays from a list of videos (its `episodes`) rather than
+ * from its own single embed: every series/anime, plus a movie collection that
+ * holds several movies. `videoCount` is the number of episode rows it has.
+ */
+export function playsFromList(type: MediaType, videoCount: number): boolean {
+  return isEpisodic(type) || (canHoldVideoList(type) && videoCount > 0);
+}
+
+/** What one entry of the list is called: «Película 2» rather than «Episodio 2». */
+export function videoNoun(type: MediaType, plural = false): string {
+  if (canHoldVideoList(type)) return plural ? "películas" : "película";
+  return plural ? "episodios" : "episodio";
 }

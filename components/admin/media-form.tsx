@@ -3,12 +3,13 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarSearch, ListOrdered, Plus, Scissors, Trash2 } from "lucide-react";
+import { CalendarSearch, Film, ListOrdered, Plus, Scissors, Trash2 } from "lucide-react";
 
 import { ChannelEpisodePicker } from "@/components/admin/channel-episode-picker";
 import { ExtractEpisodeDialog } from "@/components/admin/extract-episode-dialog";
 import { GenrePicker } from "@/components/admin/genre-picker";
 import { OkRuChannelPicker } from "@/components/admin/okru-channel-picker";
+import { VideoPullPicker } from "@/components/admin/video-pull-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,12 +26,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { extractEpisodeToCollection } from "@/lib/actions/channel-collections";
 import type { ChannelSiblingEpisode } from "@/lib/actions/channel-collections";
 import { upsertMediaItem } from "@/lib/actions/media";
+import type { PullableVideo } from "@/lib/actions/pull-videos";
 import { SELECTABLE_MEDIA_TYPES } from "@/lib/constants";
 import type { GenreCount } from "@/lib/media-filter";
 import { formatStreamDate, formatStreamRange, parseStreamTitle } from "@/lib/stream-date";
 import { slugify } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
+  canHoldVideoList,
   isEpisodic,
   MEDIA_STATUS_LABELS,
   MEDIA_TYPE_LABELS,
@@ -138,8 +141,19 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
   const [extractError, setExtractError] = useState<string | null>(null);
   const [isExtracting, startExtracting] = useTransition();
   const [isPickingEpisodes, setIsPickingEpisodes] = useState(false);
+  const [isPullingVideos, setIsPullingVideos] = useState(false);
+
+  // A movie collection may hold several movies: then it plays from the same
+  // list a series does, instead of from its own single embed.
+  const [multiVideo, setMultiVideo] = useState(
+    () => (item?.episodes?.length ?? initialValues?.episodes?.length ?? 0) > 0
+  );
 
   const episodic = isEpisodic(type);
+  const multiMovie = canHoldVideoList(type) && multiVideo;
+  /** Whether the collection is edited (and saved) as a list of videos. */
+  const usesList = episodic || multiMovie;
+  const entryNoun = multiMovie ? "película" : "episodio";
 
   const missingDateCount = episodes.filter((episode) => !episode.streamedAt).length;
 
@@ -231,6 +245,77 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
   }
 
   /**
+   * Videos taken from any other collection of the catalog. Same staging as
+   * above; a single-movie collection brought in is merged and deleted on save.
+   */
+  function addPulledVideos(picked: PullableVideo[]) {
+    setEpisodes((current) => {
+      const lastEpisode = current[current.length - 1];
+      let nextNumber = (lastEpisode?.episodeNumber ?? 0) + 1;
+      return [
+        ...current,
+        ...picked.map((video) => ({
+          key: nextDraftKey(),
+          seasonNumber: multiMovie ? undefined : lastEpisode?.seasonNumber,
+          episodeNumber: nextNumber++,
+          title: video.title,
+          okRuEmbedUrl: video.okRuEmbedUrl,
+          duration: video.duration,
+          thumbnailUrl: video.thumbnailUrl,
+          streamedAt: video.streamedAt,
+          claimedFromEpisodeId: video.claimedFromEpisodeId,
+          claimedFromMediaItemId: video.claimedFromMediaItemId,
+        })),
+      ];
+    });
+  }
+
+  /**
+   * Turns a single movie into a collection of movies and back. The video the
+   * form already holds becomes the first entry of the list (and the only entry
+   * goes back to being the single video), so nothing typed is lost either way.
+   */
+  function handleMultiVideoChange(next: boolean) {
+    setError(null);
+    if (next) {
+      if (episodes.length === 0 && okRuEmbedUrl.trim()) {
+        setEpisodes([
+          {
+            key: nextDraftKey(),
+            episodeNumber: 1,
+            title: title.trim() || "Película 1",
+            okRuEmbedUrl,
+            duration: duration || undefined,
+            streamedAt: streamedAt || undefined,
+          },
+        ]);
+      }
+      setMultiVideo(true);
+      return;
+    }
+
+    if (episodes.length > 1) {
+      setError(
+        "Para volver a una sola película deja un solo video en la lista (quita o extrae los demás)."
+      );
+      return;
+    }
+    const only = episodes[0];
+    if (only) {
+      if (only.claimedFromEpisodeId || only.claimedFromMediaItemId) {
+        setError("Ese video viene de otra colección: guarda primero o quítalo de la lista.");
+        return;
+      }
+      setOkRuEmbedUrl(only.okRuEmbedUrl);
+      setDuration(only.duration ?? "");
+      setStreamedAt(only.streamedAt?.slice(0, 10) ?? "");
+    }
+    setEpisodes([]);
+    setIsPullingVideos(false);
+    setMultiVideo(false);
+  }
+
+  /**
    * Backfill for collections saved before stream dates existed: their episode
    * titles usually still are the raw ok.ru name ("2026-07-14 23-13-15"), so
    * the date can be recovered from there. Only fills episodes that have no
@@ -282,14 +367,14 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
       year: year ? Number(year) : undefined,
       description: description || undefined,
       rating: rating ? Number(rating) : undefined,
-      duration: episodic ? undefined : duration || undefined,
-      okRuEmbedUrl: episodic ? undefined : okRuEmbedUrl || undefined,
+      duration: usesList ? undefined : duration || undefined,
+      okRuEmbedUrl: usesList ? undefined : okRuEmbedUrl || undefined,
       status: episodic ? status : undefined,
-      streamedAt: episodic ? undefined : streamedAt || undefined,
+      streamedAt: usesList ? undefined : streamedAt || undefined,
       published,
       okruChannel,
       cutEpisodes: item?.cutEpisodes ?? [],
-      episodes: episodic
+      episodes: usesList
         ? episodes.map((episode) => ({
             seasonNumber: episode.seasonNumber,
             episodeNumber: episode.episodeNumber,
@@ -299,6 +384,7 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
             thumbnailUrl: episode.thumbnailUrl,
             streamedAt: episode.streamedAt,
             claimedFromEpisodeId: episode.claimedFromEpisodeId,
+            claimedFromMediaItemId: episode.claimedFromMediaItemId,
           }))
         : [],
     };
@@ -308,15 +394,15 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
     event.preventDefault();
     setError(null);
 
-    if (episodic && episodes.length === 0) {
-      setError("Añade al menos un episodio.");
+    if (usesList && episodes.length === 0) {
+      setError(`Añade al menos un${multiMovie ? "a película" : " episodio"}.`);
       return;
     }
-    if (episodic && episodes.some((ep) => !ep.title.trim() || !ep.okRuEmbedUrl.trim())) {
-      setError("Cada episodio necesita título y URL de embed.");
+    if (usesList && episodes.some((ep) => !ep.title.trim() || !ep.okRuEmbedUrl.trim())) {
+      setError(`Cada ${entryNoun} necesita título y URL de embed.`);
       return;
     }
-    if (!episodic && !okRuEmbedUrl.trim()) {
+    if (!usesList && !okRuEmbedUrl.trim()) {
       setError("La URL de embed es obligatoria.");
       return;
     }
@@ -481,16 +567,44 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
         </CardContent>
       </Card>
 
-      {episodic ? (
+      {canHoldVideoList(type) && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+          <div className="flex items-start gap-3">
+            <Film className="mt-0.5 size-4 shrink-0 text-primary" />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium text-foreground">
+                Colección de varias películas
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Agrupa varias películas (una saga, por ejemplo) en una sola tarjeta. Puedes
+                traerlas de cualquier otra colección del catálogo.
+              </span>
+            </div>
+          </div>
+          <Switch checked={multiVideo} onCheckedChange={handleMultiVideoChange} />
+        </div>
+      )}
+
+      {usesList ? (
         <Card>
           <CardHeader>
-            <CardTitle>Episodios</CardTitle>
+            <CardTitle>{multiMovie ? "Películas" : "Episodios"}</CardTitle>
             <CardDescription>
-              Se agrupan automáticamente por temporada en el reproductor. Deja el número
-              de temporada vacío si el título tiene una sola. Si el canal mezcla contenido
-              sin relación, el botón <Scissors className="inline size-3" /> de cada episodio
-              lo saca a una colección propia (una película, por ejemplo) sin perder la
-              referencia al canal.
+              {multiMovie ? (
+                <>
+                  Se reproducen en este orden, como una lista. Usa «Traer videos de otra
+                  colección» para sumar películas que ya están en el catálogo: se moverán
+                  aquí al guardar.
+                </>
+              ) : (
+                <>
+                  Se agrupan automáticamente por temporada en el reproductor. Deja el número
+                  de temporada vacío si el título tiene una sola. Si el canal mezcla contenido
+                  sin relación, el botón <Scissors className="inline size-3" /> de cada
+                  episodio lo saca a una colección propia (una película, por ejemplo) sin
+                  perder la referencia al canal.
+                </>
+              )}
               {streamRange && (
                 <>
                   {" "}
@@ -501,17 +615,19 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <Field label="Estado" htmlFor="status" className="max-w-xs">
-              <Select value={status} onValueChange={(value) => setStatus(value as MediaStatus)}>
-                <SelectTrigger id="status" className="w-full">
-                  <SelectValue>{MEDIA_STATUS_LABELS[status]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ongoing">{MEDIA_STATUS_LABELS.ongoing}</SelectItem>
-                  <SelectItem value="completed">{MEDIA_STATUS_LABELS.completed}</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
+            {episodic && (
+              <Field label="Estado" htmlFor="status" className="max-w-xs">
+                <Select value={status} onValueChange={(value) => setStatus(value as MediaStatus)}>
+                  <SelectTrigger id="status" className="w-full">
+                    <SelectValue>{MEDIA_STATUS_LABELS[status]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ongoing">{MEDIA_STATUS_LABELS.ongoing}</SelectItem>
+                    <SelectItem value="completed">{MEDIA_STATUS_LABELS.completed}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
 
             <div className="flex flex-col gap-3">
               {episodes.map((episode) => (
@@ -519,7 +635,11 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
                   key={episode.key}
                   className="grid grid-cols-2 gap-2 rounded-lg border border-border p-3 sm:grid-cols-6"
                 >
-                  <Field label="Temporada" htmlFor={`season-${episode.key}`}>
+                  <Field
+                    label="Temporada"
+                    htmlFor={`season-${episode.key}`}
+                    className={multiMovie ? "hidden" : undefined}
+                  >
                     <Input
                       id={`season-${episode.key}`}
                       type="number"
@@ -532,7 +652,10 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
                       }
                     />
                   </Field>
-                  <Field label="Episodio #" htmlFor={`number-${episode.key}`}>
+                  <Field
+                    label={multiMovie ? "Orden #" : "Episodio #"}
+                    htmlFor={`number-${episode.key}`}
+                  >
                     <Input
                       id={`number-${episode.key}`}
                       type="number"
@@ -547,7 +670,7 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
                   <Field
                     label="Título"
                     htmlFor={`title-${episode.key}`}
-                    className="col-span-2 sm:col-span-2"
+                    className={cn("col-span-2", multiMovie ? "sm:col-span-3" : "sm:col-span-2")}
                   >
                     <Input
                       id={`title-${episode.key}`}
@@ -624,16 +747,18 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
                       size="icon-sm"
                       className="mb-0.5 shrink-0"
                       onClick={() => removeEpisode(episode.key)}
-                      aria-label="Eliminar episodio"
+                      aria-label={`Eliminar ${entryNoun}`}
                     >
                       <Trash2 className="size-4 text-destructive" />
                     </Button>
                   </div>
 
-                  {episode.claimedFromEpisodeId && (
+                  {(episode.claimedFromEpisodeId || episode.claimedFromMediaItemId) && (
                     <div className="col-span-2 sm:col-span-6">
                       <Badge variant="secondary">
-                        Se moverá desde otra colección de este canal al guardar
+                        {episode.claimedFromMediaItemId
+                          ? "Se traerá de su propia colección al guardar (esa colección se eliminará)"
+                          : "Se moverá desde otra colección al guardar"}
                       </Badge>
                     </div>
                   )}
@@ -675,13 +800,29 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" onClick={addEpisode}>
                 <Plus className="size-4" />
-                Añadir episodio
+                {multiMovie ? "Añadir película" : "Añadir episodio"}
               </Button>
+              {!isPullingVideos && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setIsPickingEpisodes(false);
+                    setIsPullingVideos(true);
+                  }}
+                >
+                  <Plus className="size-4" />
+                  Traer videos de otra colección
+                </Button>
+              )}
               {item?.id && okruChannel && !isPickingEpisodes && (
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setIsPickingEpisodes(true)}
+                  onClick={() => {
+                    setIsPullingVideos(false);
+                    setIsPickingEpisodes(true);
+                  }}
                 >
                   <Plus className="size-4" />
                   Traer episodios del canal
@@ -711,6 +852,18 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
                   .filter((id): id is string => Boolean(id))}
                 onAdd={addEpisodesFromChannel}
                 onClose={() => setIsPickingEpisodes(false)}
+              />
+            )}
+
+            {isPullingVideos && (
+              <VideoPullPicker
+                mediaItemId={item?.id}
+                takenKeys={episodes.flatMap((episode) => [
+                  ...(episode.claimedFromEpisodeId ? [`episode:${episode.claimedFromEpisodeId}`] : []),
+                  ...(episode.claimedFromMediaItemId ? [`item:${episode.claimedFromMediaItemId}`] : []),
+                ])}
+                onAdd={addPulledVideos}
+                onClose={() => setIsPullingVideos(false)}
               />
             )}
           </CardContent>

@@ -11,7 +11,7 @@ import { getAllMediaItemsForAdmin } from "@/lib/queries";
 import { formatStreamRange } from "@/lib/stream-date";
 import { formatViews } from "@/lib/text";
 import { cn } from "@/lib/utils";
-import { isEpisodic, MEDIA_TYPE_TAGS, totalLikesOf, totalViewsOf, type MediaType } from "@/types/media";
+import { canHoldVideoList, MEDIA_TYPE_TAGS, playsFromList, totalLikesOf, totalViewsOf, type MediaType } from "@/types/media";
 
 const TYPE_TONE: Record<MediaType, string> = {
   movie: "bg-live/20 text-tertiary",
@@ -162,7 +162,9 @@ export default async function AdminDashboardPage() {
                     </td>
                     <td className="label-code px-3 py-3 text-muted-foreground">{range || "—"}</td>
                     <td className="label-code px-3 py-3 text-muted-foreground">
-                      {isEpisodic(item.type) ? `${item.episodes?.length ?? 0} ep.` : (item.duration ?? "1 video")}
+                      {playsFromList(item.type, item.episodes?.length ?? 0)
+                        ? `${item.episodes?.length ?? 0} ${canHoldVideoList(item.type) ? "películas" : "ep."}`
+                        : (item.duration ?? "1 video")}
                     </td>
                     <td className="label-code px-3 py-3">
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">

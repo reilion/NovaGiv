@@ -1,3 +1,4 @@
+import { Code } from "lucide-react";
 import { Suspense } from "react";
 
 import { AccountMenu, AccountMenuSkeleton } from "@/components/auth/account-menu";
@@ -25,9 +26,7 @@ export async function SiteHeader() {
           <Suspense fallback={null}>
             <HeaderNav />
           </Suspense>
-          <span className="hidden whitespace-nowrap text-xs text-muted-foreground/50 xl:block">
-            Pagina Web creado por <CreditLink />
-          </span>
+          <CreditBadge className="hidden xl:flex" />
           {/* Phones: just the word, next to the logo — the title of the
               stream lives in the catalog's live card. */}
           {profile.isLive && (
@@ -43,9 +42,9 @@ export async function SiteHeader() {
           )}
         </div>
 
-        <p className="min-w-0 flex-1 text-balance text-center text-[10px] leading-tight text-muted-foreground/50 sm:text-xs xl:hidden">
-          Pagina Web creado por <CreditLink />
-        </p>
+        <div className="flex min-w-0 flex-1 justify-center xl:hidden">
+          <CreditBadge />
+        </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           {profile.isLive && (
@@ -83,15 +82,27 @@ export async function SiteHeader() {
   );
 }
 
-function CreditLink() {
+/**
+ * The author's credit: a dark pill with a code glyph, a spaced-out mono caption
+ * and the name in lavender, linking to their Twitch.
+ */
+function CreditBadge({ className }: { className?: string }) {
   return (
     <a
       href="https://www.twitch.tv/sangatsuchou"
       target="_blank"
       rel="noopener noreferrer"
-      className="font-medium text-primary/80 transition-colors hover:text-primary hover:underline"
+      className={`group min-w-0 shrink items-center gap-2 rounded-2xl bg-surface-low px-3 py-1 font-mono ring-1 ring-transparent transition-all hover:bg-surface hover:ring-primary/30 hover:shadow-[0_0_18px_-6px_var(--primary)] ${className ?? "flex"}`}
     >
-      SangatsuChou
+      <Code className="size-4 shrink-0 text-pink-300 transition-transform group-hover:scale-110" aria-hidden />
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate text-[9px] tracking-[0.18em] text-muted-foreground/70 sm:text-[10px]">
+          Pagina web creado por
+        </span>
+        <span className="truncate text-xs font-semibold text-primary/90 group-hover:text-primary">
+          SangatsuChou
+        </span>
+      </span>
     </a>
   );
 }

@@ -145,18 +145,34 @@ function formatDuration(raw: string): string | undefined {
 }
 
 /**
+ * How long the card count may stay put before the list counts as finished.
+ * ok.ru's lazy loader only wires itself up a few seconds after
+ * `domcontentloaded` (3–4 s measured), and scrolls before that do nothing: a
+ * shorter patience made runs stop at the first 20 cards at random.
+ */
+const STABLE_ROUNDS_TO_STOP = 10;
+
+/**
  * Scrolls to the bottom repeatedly until the card count stops growing, or
- * until at least `target` cards are loaded.
+ * until at least `target` cards are loaded. When scrolling alone does not load
+ * more, it also presses ok.ru's own "Show more" link, which the page keeps
+ * under the grid.
  */
 async function scrollToEnd(page: Page, cardSelector: string, label: string, target = Infinity) {
   let previous = -1;
   let stableRounds = 0;
 
+  // Gives the page's scripts the chance to finish loading before the first
+  // scroll; a slow `load` is not a reason to give up.
+  await page.waitForLoadState("load", { timeout: 15_000 }).catch(() => {});
+
   for (let i = 0; i < 400; i++) {
     const count = await page.locator(cardSelector).count();
     if (count >= target) break;
     if (count === previous) {
-      if (++stableRounds >= 4) break;
+      if (++stableRounds >= STABLE_ROUNDS_TO_STOP) break;
+      const showMore = page.locator("a.js-show-more:visible").last();
+      if (await showMore.count()) await showMore.click({ timeout: 2_000 }).catch(() => {});
     } else {
       stableRounds = 0;
       if (count % 100 === 0 && count > 0) process.stdout.write(`\r  ${label}: ${count}…`);

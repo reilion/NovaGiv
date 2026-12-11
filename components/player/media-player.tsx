@@ -37,7 +37,7 @@ import { Input } from "@/components/ui/input";
 import { registerVideoView } from "@/lib/actions/views";
 import { episodeParam } from "@/lib/episode-param";
 import { filterEpisodes } from "@/lib/media-filter";
-import { toOkRuEmbedUrl, withAutoplay } from "@/lib/okru";
+import { toOkRuEmbedUrl, withAutoplay, withPlayerLanguage } from "@/lib/okru";
 import { formatStreamDate, formatStreamRange } from "@/lib/stream-date";
 import { formatLikesLabel, formatViews, formatViewsLabel } from "@/lib/text";
 import { cn } from "@/lib/utils";
@@ -235,7 +235,9 @@ export function MediaPlayer({
   }, [activeEpisode?.id, seasonTab]);
 
   const rawEmbedUrl = episodic ? activeEpisode?.okRuEmbedUrl : item.okRuEmbedUrl;
-  const baseEmbedUrl = rawEmbedUrl ? toOkRuEmbedUrl(rawEmbedUrl) : undefined;
+  const baseEmbedUrl = rawEmbedUrl
+    ? withPlayerLanguage(toOkRuEmbedUrl(rawEmbedUrl))
+    : undefined;
   const embedUrl =
     baseEmbedUrl && active.autoplay ? withAutoplay(baseEmbedUrl) : baseEmbedUrl;
   const streamRange = formatStreamRange(item.firstStreamedAt, item.lastStreamedAt);

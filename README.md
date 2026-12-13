@@ -68,7 +68,9 @@ Ejecuta [supabase/schema.sql](supabase/schema.sql) completo en el editor SQL de 
 idempotente: crea tablas, índices, políticas RLS, triggers y funciones, y también sirve de
 migración sobre una versión anterior del mismo archivo.
 
-> **Vuelve a ejecutarlo tras actualizar.** La última versión añade la vista `media_catalog`,
+> **Vuelve a ejecutarlo tras actualizar.** Para usar la categoría **Variados** hace falta
+> haberlo ejecutado: amplía el `check` de `media_items.type` con `variety` (sin eso, guardar
+> una colección de Variados falla). Antes de eso, una versión añadió la vista `media_catalog`,
 > las funciones `search_media()` y `catalog_facets()` y la columna generada
 > `episodes.search_text`, que son de donde sale ahora el catálogo entero. **Hasta que lo
 > hagas la rejilla se queda vacía**, con el motivo en el log del servidor: es la única parte
@@ -329,8 +331,9 @@ con los contadores ya sumados y las claves normalizadas que comparan los filtros
 lee `search_media()`, y es `security_invoker`, así que las mismas políticas RLS de las tablas
 de debajo deciden lo que ve quien pregunta.
 
-Una colección es **episódica** (series, anime) o de **video único** (película, karaoke,
-especial). Esa distinción recorre todo el código: el video único guarda su `okru_embed_url`,
+Una colección es **episódica** (series, anime, variados) o de **video único** (película, karaoke,
+especial). **Variados** (`variety`) es una colección por mes con los streams sueltos que no
+tienen una temática propia: funciona como una serie, pero sus entradas se llaman «streams». Esa distinción recorre todo el código: el video único guarda su `okru_embed_url`,
 sus vistas y sus me gusta en la propia fila de `media_items`; la episódica los guarda en cada
 episodio. Por eso los totales que ve el visitante se derivan al leer —en la vista para la
 rejilla, con `totalViewsOf` y `totalLikesOf` de [types/media.ts](types/media.ts) donde ya hay

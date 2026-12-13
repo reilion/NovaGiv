@@ -18,6 +18,7 @@ const ALL_FILTER_TABS: { value: MediaType | "all"; label: string }[] = [
   { value: "movie", label: "Películas" },
   { value: "series", label: "Series" },
   { value: "anime", label: "Anime" },
+  { value: "variety", label: "Variados" },
   { value: "special", label: "Especiales / Votaciones" },
   { value: "karaoke", label: "Karaokes" },
 ];

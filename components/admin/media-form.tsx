@@ -34,6 +34,7 @@ import { slugify } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
   canHoldVideoList,
+  isMonthlyVariety,
   isEpisodic,
   MEDIA_STATUS_LABELS,
   MEDIA_TYPE_LABELS,
@@ -153,7 +154,8 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
   const multiMovie = canHoldVideoList(type) && multiVideo;
   /** Whether the collection is edited (and saved) as a list of videos. */
   const usesList = episodic || multiMovie;
-  const entryNoun = multiMovie ? "película" : "episodio";
+  const variety = isMonthlyVariety(type);
+  const entryNoun = multiMovie ? "película" : variety ? "stream" : "episodio";
 
   const missingDateCount = episodes.filter((episode) => !episode.streamedAt).length;
 
@@ -395,7 +397,7 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
     setError(null);
 
     if (usesList && episodes.length === 0) {
-      setError(`Añade al menos un${multiMovie ? "a película" : " episodio"}.`);
+      setError(`Añade al menos un${multiMovie ? "a" : ""} ${entryNoun}.`);
       return;
     }
     if (usesList && episodes.some((ep) => !ep.title.trim() || !ep.okRuEmbedUrl.trim())) {
@@ -588,13 +590,19 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
       {usesList ? (
         <Card>
           <CardHeader>
-            <CardTitle>{multiMovie ? "Películas" : "Episodios"}</CardTitle>
+            <CardTitle>{multiMovie ? "Películas" : variety ? "Streams del mes" : "Episodios"}</CardTitle>
             <CardDescription>
               {multiMovie ? (
                 <>
                   Se reproducen en este orden, como una lista. Usa «Traer videos de otra
                   colección» para sumar películas que ya están en el catálogo: se moverán
                   aquí al guardar.
+                </>
+              ) : variety ? (
+                <>
+                  Los streams sueltos del mes, sin una temática propia. Usa una colección por
+                  mes (p. ej. «Variados · Diciembre 2026») y trae aquí los videos con «Traer
+                  videos de otra colección» o «Traer episodios del canal».
                 </>
               ) : (
                 <>
@@ -800,7 +808,7 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" onClick={addEpisode}>
                 <Plus className="size-4" />
-                {multiMovie ? "Añadir película" : "Añadir episodio"}
+                Añadir {entryNoun}
               </Button>
               {!isPullingVideos && (
                 <Button

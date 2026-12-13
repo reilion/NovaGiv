@@ -8,7 +8,7 @@ import { getWatchHistory } from "@/lib/queries";
 import { formatStreamDate } from "@/lib/stream-date";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { cn } from "@/lib/utils";
-import { MEDIA_TYPE_TAGS } from "@/types/media";
+import { isMonthlyVariety, MEDIA_TYPE_TAGS } from "@/types/media";
 
 /** A dozen is plenty for a shortcut back into things; /historial has the rest. */
 const SHELF_LIMIT = 12;
@@ -73,7 +73,7 @@ export async function ContinueWatching() {
                 <div className="absolute inset-0 bg-gradient-to-t from-surface-lowest via-surface-lowest/20 to-transparent" />
                 <span className="label-code absolute left-2 top-2 rounded bg-surface-lowest/85 px-2 py-0.5 text-foreground backdrop-blur-md">
                   {entry.episode
-                    ? `Ep. ${entry.episode.episodeNumber}${episodeCount > 0 ? ` de ${episodeCount}` : ""}`
+                    ? `${isMonthlyVariety(entry.item.type) ? "Stream" : "Ep."} ${entry.episode.episodeNumber}${episodeCount > 0 ? ` de ${episodeCount}` : ""}`
                     : MEDIA_TYPE_TAGS[entry.item.type]}
                 </span>
                 <span className="absolute inset-0 flex items-center justify-center bg-surface-lowest/40 opacity-0 backdrop-blur-[2px] transition-opacity group-hover/resume:opacity-100">

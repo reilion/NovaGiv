@@ -43,6 +43,7 @@ import { formatLikesLabel, formatViews, formatViewsLabel } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
   canHoldVideoList,
+  isMonthlyVariety,
   MEDIA_STATUS_LABELS,
   playsFromList,
   MEDIA_TYPE_TAGS,
@@ -178,7 +179,17 @@ export function MediaPlayer({
   // the list. Only the words differ — «Película 2» instead of «Episodio 2».
   const episodic = playsFromList(item.type, item.episodes?.length ?? 0);
   const movieList = canHoldVideoList(item.type);
-  const words = movieList
+  const words = isMonthlyVariety(item.type)
+    ? {
+        one: "Stream",
+        many: "Streams",
+        short: "#",
+        lower: "stream",
+        allOf: "todos los streams",
+        first: "Este es el primer stream",
+        last: "Este es el último stream",
+      }
+    : movieList
     ? {
         one: "Película",
         many: "Películas",
@@ -672,7 +683,7 @@ export function MediaPlayer({
 
       {visibleCount === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
-          {movieList ? "Ninguna película" : "Ningún episodio"} coincide con «{episodeQuery.trim()}».
+          {movieList ? "Ninguna película" : `Ningún ${words.lower}`} coincide con «{episodeQuery.trim()}».
         </p>
       ) : (
         <div

@@ -7,10 +7,11 @@ import { formatStreamRange } from "@/lib/stream-date";
 import { formatLikesLabel, formatViews, formatViewsLabel } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
-  canHoldVideoList,
   playsFromList,
   MEDIA_STATUS_LABELS,
   MEDIA_TYPE_TAGS,
+  videoCountLabel,
+  videoNoun,
   type CatalogCard,
 } from "@/types/media";
 
@@ -123,11 +124,7 @@ export function MediaCard({ item }: MediaCardProps) {
             )}
           </span>
           <span className="shrink-0 font-semibold">
-            {episodic
-              ? canHoldVideoList(item.type)
-                ? `${episodeCount} películas`
-                : `${episodeCount} ep.`
-              : item.duration}
+            {episodic ? videoCountLabel(item.type, episodeCount) : item.duration}
           </span>
         </div>
       </AspectRatio>
@@ -144,7 +141,9 @@ export function MediaCard({ item }: MediaCardProps) {
           <p className="label-code mt-2 flex items-center gap-1 text-neon">
             <Search className="size-3 shrink-0" />
             <span className="truncate">
-              {matchedEpisodes === 1 ? "1 episodio coincide" : `${matchedEpisodes} episodios coinciden`}
+              {matchedEpisodes === 1
+                ? `1 ${videoNoun(item.type)} coincide`
+                : `${matchedEpisodes} ${videoNoun(item.type, true)} coinciden`}
             </span>
           </p>
         )}

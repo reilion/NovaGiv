@@ -11,7 +11,7 @@ import { getAllMediaItemsForAdmin } from "@/lib/queries";
 import { formatStreamRange } from "@/lib/stream-date";
 import { formatViews } from "@/lib/text";
 import { cn } from "@/lib/utils";
-import { canHoldVideoList, MEDIA_TYPE_TAGS, playsFromList, totalLikesOf, totalViewsOf, type MediaType } from "@/types/media";
+import { MEDIA_TYPE_TAGS, playsFromList, totalLikesOf, totalViewsOf, videoCountLabel, type MediaType } from "@/types/media";
 
 const TYPE_TONE: Record<MediaType, string> = {
   movie: "bg-live/20 text-tertiary",
@@ -19,6 +19,7 @@ const TYPE_TONE: Record<MediaType, string> = {
   anime: "bg-primary/20 text-primary",
   special: "bg-neon/20 text-neon",
   karaoke: "bg-neon/20 text-neon",
+  variety: "bg-neon/20 text-neon",
 };
 
 // There used to be a banner here for "Supabase is not configured, these are
@@ -163,7 +164,7 @@ export default async function AdminDashboardPage() {
                     <td className="label-code px-3 py-3 text-muted-foreground">{range || "—"}</td>
                     <td className="label-code px-3 py-3 text-muted-foreground">
                       {playsFromList(item.type, item.episodes?.length ?? 0)
-                        ? `${item.episodes?.length ?? 0} ${canHoldVideoList(item.type) ? "películas" : "ep."}`
+                        ? videoCountLabel(item.type, item.episodes?.length ?? 0)
                         : (item.duration ?? "1 video")}
                     </td>
                     <td className="label-code px-3 py-3">

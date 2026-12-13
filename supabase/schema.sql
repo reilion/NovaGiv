@@ -7,7 +7,7 @@ create table if not exists media_items (
   id uuid primary key default gen_random_uuid(),
   title text not null,
   slug text not null unique,
-  type text not null check (type in ('movie', 'series', 'anime', 'special', 'karaoke')),
+  type text not null check (type in ('movie', 'series', 'anime', 'special', 'karaoke', 'variety')),
   poster_url text not null,
   genres text[] not null default '{}',
   year int,
@@ -42,6 +42,11 @@ create table if not exists media_items (
 );
 
 -- These run when upgrading a table created by an older version of this file.
+-- The type list grew «variety» (Variados: one collection per month of loose
+-- streams); the inline check above only applies to a freshly created table.
+alter table media_items drop constraint if exists media_items_type_check;
+alter table media_items add constraint media_items_type_check
+  check (type in ('movie', 'series', 'anime', 'special', 'karaoke', 'variety'));
 alter table media_items add column if not exists published boolean not null default true;
 alter table media_items add column if not exists first_streamed_at timestamp;
 alter table media_items add column if not exists last_streamed_at timestamp;

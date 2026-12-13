@@ -1,4 +1,9 @@
-export type MediaType = "movie" | "series" | "anime" | "special" | "karaoke";
+/**
+ * `variety` is «Variados»: one collection per month holding that month's loose
+ * streams — the ones with no theme of their own. It plays from a list like a
+ * series, but its entries are called streams rather than episodes.
+ */
+export type MediaType = "movie" | "series" | "anime" | "special" | "karaoke" | "variety";
 
 export type MediaStatus = "ongoing" | "completed";
 
@@ -246,6 +251,7 @@ export const MEDIA_TYPE_LABELS: Record<MediaType, string> = {
   anime: "Anime",
   special: "Especiales / Votaciones",
   karaoke: "Karaokes",
+  variety: "Variados",
 };
 
 /** Singular, for the tag on a single title («ANIME», «PELÍCULA»). */
@@ -255,6 +261,7 @@ export const MEDIA_TYPE_TAGS: Record<MediaType, string> = {
   anime: "Anime",
   special: "Especial",
   karaoke: "Karaoke",
+  variety: "Variado",
 };
 
 export const MEDIA_STATUS_LABELS: Record<MediaStatus, string> = {
@@ -311,7 +318,12 @@ export function totalLikesOf(item: MediaItem): number {
 
 /** Media types that open the episode/season browser instead of playing directly. */
 export function isEpisodic(type: MediaType): boolean {
-  return type === "series" || type === "anime";
+  return type === "series" || type === "anime" || type === "variety";
+}
+
+/** «Variados»: the month's loose streams, one collection per month. */
+export function isMonthlyVariety(type: MediaType): boolean {
+  return type === "variety";
 }
 
 /**
@@ -335,5 +347,12 @@ export function playsFromList(type: MediaType, videoCount: number): boolean {
 /** What one entry of the list is called: «Película 2» rather than «Episodio 2». */
 export function videoNoun(type: MediaType, plural = false): string {
   if (canHoldVideoList(type)) return plural ? "películas" : "película";
+  if (isMonthlyVariety(type)) return plural ? "streams" : "stream";
   return plural ? "episodios" : "episodio";
+}
+
+/** The short count on a card or a table row: «12 ep.», «3 películas», «9 streams». */
+export function videoCountLabel(type: MediaType, count: number, short = true): string {
+  if (short && !canHoldVideoList(type) && !isMonthlyVariety(type)) return `${count} ep.`;
+  return `${count} ${videoNoun(type, count !== 1)}`;
 }

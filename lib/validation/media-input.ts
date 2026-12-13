@@ -96,7 +96,7 @@ export const mediaFormInputSchema = z.object({
     .min(1, "El slug es obligatorio.")
     .max(200)
     .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/, "El slug solo puede tener letras, números y guiones."),
-  type: z.enum(["movie", "series", "anime", "special", "karaoke"]),
+  type: z.enum(["movie", "series", "anime", "special", "karaoke", "variety"]),
   posterUrl: z
     .string()
     .trim()

@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "okru:sync": "tsx scripts/okru-sync.ts"
+    "okru:sync": "tsx scripts/okru-sync.ts",
+    "variety:mark": "tsx scripts/mark-variety.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

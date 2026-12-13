@@ -50,6 +50,9 @@ Para que el diseño hable el mismo idioma que el producto:
   - **De video único**: **Película**, **Especial / Votación** o **Karaoke**. Se pulsa y se reproduce.
   - **Episódica**: **Serie** o **Anime**. Tiene una lista de **episodios** (cada stream es un
     episodio) y a veces **temporadas**.
+  - **Variados**: una colección **por mes** (p. ej. «Variados · Diciembre 2026») con los
+    streams sueltos de ese mes que no tienen una temática específica. Se navega como una
+    serie, pero cada entrada se llama **stream** en vez de episodio.
 - **Episodio**: un video concreto. Tiene número, título, **fecha del stream**, duración y a
   veces miniatura.
 - **Fecha de stream**: el dato más importante del producto. La gente recuerda *"la noche en
@@ -117,7 +120,7 @@ Es por donde entra casi todo el mundo. De arriba abajo, hoy tiene:
 - Es un atajo para volver, no un lugar para explorar.
 
 **C. Barra de filtros** (fija al hacer scroll)
-- **Pestañas por tipo**: Todos · Películas · Series · Anime (+ Especiales y Karaokes cuando se activen).
+- **Pestañas por tipo**: Todos · Películas · Series · Anime · Variados (+ Especiales y Karaokes cuando se activen).
 - **Buscador**: busca en títulos, descripciones **y en episodios**, incluida la fecha
   («30 junio» o «2026-06-30»).
 - **Género** (lista generada a partir del contenido real, con el número de títulos de cada uno).

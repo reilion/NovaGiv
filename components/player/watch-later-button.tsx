@@ -1,13 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { SignupPromptDialog } from "@/components/auth/signup-prompt-dialog";
+import { Button } from "@/components/ui/button";
 import { toggleWatchLater } from "@/lib/actions/watch-later";
-import { loginPath } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
 interface WatchLaterButtonProps {
@@ -29,23 +27,31 @@ export function WatchLaterButton({ mediaItemId, episodeId, saved, canSave }: Wat
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const [promptOpen, setPromptOpen] = useState(false);
 
   if (!canSave) {
-    // Back to this very video once they are in, the same as the like button.
-    const query = searchParams.toString();
-    const href = loginPath(query ? `${pathname}?${query}` : pathname);
-
     return (
-      <Link
-        href={href}
-        title="Inicia sesión para guardar videos"
-        className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0 bg-surface")}
-      >
-        <Bookmark className="size-4" />
-        <span className="hidden sm:inline">Ver después</span>
-      </Link>
+      <>
+        <Button
+          type="button"
+          onClick={() => setPromptOpen(true)}
+          variant="secondary"
+          size="sm"
+          className="shrink-0 bg-surface"
+          aria-label="Ver después"
+          title="Crea una cuenta para guardar videos"
+        >
+          <Bookmark className="size-4" />
+          <span className="hidden sm:inline">Ver después</span>
+        </Button>
+        <SignupPromptDialog
+          open={promptOpen}
+          onOpenChange={setPromptOpen}
+          icon={Bookmark}
+          title="Guárdalo para después"
+          description="Crea una cuenta gratis para armar tu lista de «Ver después» y retomar tus videos cuando quieras."
+        />
+      </>
     );
   }
 

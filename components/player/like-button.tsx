@@ -1,14 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { Heart } from "lucide-react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { SignupPromptDialog } from "@/components/auth/signup-prompt-dialog";
+import { Button } from "@/components/ui/button";
 import { toggleVideoLike } from "@/lib/actions/likes";
 import { formatLikesLabel } from "@/lib/text";
-import { loginPath } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
 interface LikeButtonProps {
@@ -31,25 +29,31 @@ export function LikeButton({ mediaItemId, episodeId, likes, liked, canLike }: Li
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const [promptOpen, setPromptOpen] = useState(false);
 
   if (!canLike) {
-    // Back to this very video once they are in: the open player is part of the
-    // URL, so the `play` param survives the round trip through the login form.
-    const query = searchParams.toString();
-    const href = loginPath(query ? `${pathname}?${query}` : pathname);
-
     return (
-      <Link
-        href={href}
-        title="Inicia sesión para dar me gusta"
-        className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0 bg-surface")}
-      >
-        <Heart className="size-4 text-live" />
-        {state.likes > 0 && <span>{state.likes}</span>}
-        <span className="hidden sm:inline">Me gusta</span>
-      </Link>
+      <>
+        <Button
+          type="button"
+          onClick={() => setPromptOpen(true)}
+          variant="secondary"
+          size="sm"
+          className="shrink-0 bg-surface"
+          title="Crea una cuenta para dar me gusta"
+        >
+          <Heart className="size-4 text-live" />
+          {state.likes > 0 && <span>{state.likes}</span>}
+          <span className="hidden sm:inline">Me gusta</span>
+        </Button>
+        <SignupPromptDialog
+          open={promptOpen}
+          onOpenChange={setPromptOpen}
+          icon={Heart}
+          title="¿Te gustó este video?"
+          description="Crea una cuenta gratis para dar me gusta y tener todos tus favoritos en un solo lugar."
+        />
+      </>
     );
   }
 

@@ -49,7 +49,9 @@ desde qué dominio acepta un token),
 de cuenta), `BOT_PROTECTION` (`on`/`off` para el filtro del proxy) — las tres se explican en
 [Protección contra robots](#protección-contra-robots) —,
 `OKRU_COOKIE` (permite al importador ver canales privados/solo-amigos),
-`OKRU_PROFILE_URL` (perfil a sincronizar).
+`OKRU_PROFILE_URL` (perfil a sincronizar),
+`TMDB_API_KEY` (autocompletar películas, series y los textos en español de los animes en el
+formulario de /admin; sin ella solo funciona AniList, en inglés).
 
 > **`OKRU_COOKIE`**: abre ok.ru con tu sesión iniciada → DevTools → Network → cualquier
 > petición a ok.ru → Request Headers → copia el valor crudo de `cookie`. Trátalo como una
@@ -568,8 +570,10 @@ implementadas:
   semana" y una curva de vistas son casi gratis, y le dan al streamer una razón para entrar.
 - **Sincronización automática**: hoy `pnpm okru:sync` es manual. Un cron (Vercel Cron o
   `pg_cron`) más una página con el resultado de las últimas ejecuciones cerraría el ciclo.
-- **Autocompletar metadatos** desde TMDB o AniList al crear un título: los CDN ya están
-  permitidos en [next.config.ts:18](next.config.ts#L18), así que la intención ya estaba ahí.
+- ~~**Autocompletar metadatos** desde TMDB o AniList al crear un título~~ **hecho**: AniList
+  aporta los datos del anime y TMDB el título y la descripción en español
+  ([lib/metadata/](lib/metadata/)). No comparten id, así que el emparejamiento se confirma a
+  mano en el formulario.
 
 ### Dos cosas que conviene saber
 

@@ -8,6 +8,7 @@ import { CalendarSearch, Film, ListOrdered, Plus, Scissors, Trash2 } from "lucid
 import { ChannelEpisodePicker } from "@/components/admin/channel-episode-picker";
 import { ExtractEpisodeDialog } from "@/components/admin/extract-episode-dialog";
 import { GenrePicker } from "@/components/admin/genre-picker";
+import { MetadataAutofill, type AutofillValues } from "@/components/admin/metadata-autofill";
 import { OkRuChannelPicker } from "@/components/admin/okru-channel-picker";
 import { VideoPullPicker } from "@/components/admin/video-pull-picker";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +31,7 @@ import type { PullableVideo } from "@/lib/actions/pull-videos";
 import { SELECTABLE_MEDIA_TYPES } from "@/lib/constants";
 import type { GenreCount } from "@/lib/media-filter";
 import { formatStreamDate, formatStreamRange, parseStreamTitle } from "@/lib/stream-date";
-import { slugify } from "@/lib/text";
+import { normalizeSearch, slugify } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
   canHoldVideoList,
@@ -182,6 +183,49 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
   function handleTitleChange(value: string) {
     setTitle(value);
     if (!slugTouched) setSlug(slugify(value));
+  }
+
+  /** Fields the autofill panel should not overwrite unless told to. */
+  const filledFields = (
+    [
+      ["title", title],
+      ["description", description],
+      ["year", year],
+      ["rating", rating],
+      ["duration", duration],
+      ["posterUrl", posterUrl],
+      ["genres", genres.length > 0],
+      // Always has a value; it was only *chosen* on a saved or imported title.
+      ["type", item || initialValues?.type],
+      ["status", item],
+    ] as const
+  )
+    .filter(([, value]) => Boolean(value))
+    .map(([name]) => name);
+
+  function applyMetadata(values: AutofillValues) {
+    if (values.title !== undefined) handleTitleChange(values.title);
+    if (values.description !== undefined) setDescription(values.description);
+    if (values.year !== undefined) setYear(String(values.year));
+    if (values.rating !== undefined) setRating(String(values.rating));
+    if (values.duration !== undefined) setDuration(values.duration);
+    if (values.status !== undefined) setStatus(values.status);
+    if (values.posterUrl !== undefined) setPosterUrl(values.posterUrl);
+    if (values.type !== undefined) {
+      setType(values.type);
+      // A movie without this switch drops its video list on save.
+      if (canHoldVideoList(values.type) && episodes.length > 0) setMultiVideo(true);
+    }
+    if (values.genres) {
+      // Keep the catalog's own spelling of a genre, and add rather than replace.
+      const merged = new Map(genres.map((genre) => [normalizeSearch(genre.trim()), genre]));
+      for (const genre of values.genres) {
+        const key = normalizeSearch(genre);
+        const known = genreOptions.find((option) => normalizeSearch(option.genre.trim()) === key);
+        if (!merged.has(key)) merged.set(key, known?.genre ?? genre);
+      }
+      setGenres([...merged.values()]);
+    }
   }
 
   function addEpisode() {
@@ -438,6 +482,13 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6 pb-16">
+      <MetadataAutofill
+        currentTitle={title}
+        currentType={type}
+        filled={filledFields}
+        onApply={applyMetadata}
+      />
+
       <Card>
         <CardHeader>
           <CardTitle>Datos generales</CardTitle>

@@ -26,6 +26,7 @@ const KIND_LABELS: Record<MetadataKind, string> = {
 
 const FIELD_LABELS: Record<FieldName, string> = {
   title: "Título",
+  altTitles: "Otros títulos",
   description: "Descripción",
   type: "Tipo",
   year: "Año",

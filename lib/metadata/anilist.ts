@@ -65,6 +65,7 @@ interface AniListDetails {
   title: AniListTitle;
   format: string | null;
   status: string | null;
+  synonyms: string[] | null;
   description: string | null;
   duration: number | null;
   averageScore: number | null;
@@ -248,6 +249,7 @@ export async function getAnime(id: number): Promise<AnimeDetails> {
         title { romaji english native }
         format
         status
+        synonyms
         description(asHtml: false)
         duration
         averageScore
@@ -294,6 +296,11 @@ export async function getAnime(id: number): Promise<AnimeDetails> {
             : undefined,
       genres: (media.genres ?? []).map((genre) => GENRES_ES[genre] ?? genre),
       posterUrl: media.coverImage?.extraLarge ?? undefined,
+      altTitles: unique(
+        [media.title.romaji, media.title.english, media.title.native, ...(media.synonyms ?? [])]
+          .map((title) => title?.trim() ?? "")
+          .filter(Boolean)
+      ),
       studios: unique([...studios, ...ownStudios]),
       // The role is free text: "Episode Director (ep 3)" is not the director.
       directors: unique(

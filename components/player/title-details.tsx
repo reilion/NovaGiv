@@ -4,12 +4,28 @@ import { useState } from "react";
 import { Clapperboard, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { normalizeSearch } from "@/lib/text";
 import { youtubeEmbedUrl } from "@/lib/youtube";
 import type { MediaItem } from "@/types/media";
 
-/** Trailer and credits of a title. Draws nothing when it has neither. */
+/** An anime may carry fifteen or more, in as many scripts. */
+const ALT_TITLES_SHOWN = 3;
+
+/** Titles worth listing: not the one in the heading, nor the same one twice. */
+function otherTitles(title: string, altTitles: string[]): string[] {
+  const seen = new Set([normalizeSearch(title.trim())]);
+  return altTitles.filter((alt) => {
+    const key = normalizeSearch(alt.trim());
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Other titles, trailer and credits of a title. Draws nothing when it has none. */
 export function TitleDetails({ item }: { item: MediaItem }) {
   const [trailerOpen, setTrailerOpen] = useState(false);
+  const [allTitles, setAllTitles] = useState(false);
   const { details } = item;
   if (!details) return null;
 
@@ -19,10 +35,37 @@ export function TitleDetails({ item }: { item: MediaItem }) {
     { label: item.type === "anime" ? "Voces" : "Reparto", names: details.cast },
   ].filter(({ names }) => names.length > 0);
 
-  if (credits.length === 0 && !details.trailerYoutubeId) return null;
+  const titles = otherTitles(item.title, details.altTitles);
+  const hiddenTitles = titles.length - ALT_TITLES_SHOWN;
+
+  if (credits.length === 0 && titles.length === 0 && !details.trailerYoutubeId) return null;
 
   return (
     <div className="flex flex-col gap-4">
+      {titles.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="label-caps text-outline">También conocido como</p>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground/90">
+            {(allTitles ? titles : titles.slice(0, ALT_TITLES_SHOWN)).map((title) => (
+              // Isolated: an Arabic or Hebrew title must not reorder its neighbours.
+              <li key={title} className="min-w-0 break-words">
+                <bdi>{title}</bdi>
+              </li>
+            ))}
+          </ul>
+          {hiddenTitles > 0 && (
+            <button
+              type="button"
+              onClick={() => setAllTitles((shown) => !shown)}
+              aria-expanded={allTitles}
+              className="w-fit text-sm font-medium text-primary hover:underline"
+            >
+              {allTitles ? "Ver menos" : `Ver ${hiddenTitles} más`}
+            </button>
+          )}
+        </div>
+      )}
+
       {details.trailerYoutubeId && (
         <div className="flex flex-col gap-2">
           <Button

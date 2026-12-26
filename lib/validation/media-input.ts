@@ -91,6 +91,7 @@ const channelSchema = z.object({
 const nameList = z.array(z.string().trim().min(1).max(120)).max(30);
 
 const detailsSchema = z.object({
+  altTitles: z.array(z.string().trim().min(1).max(300)).max(100),
   studios: nameList,
   directors: nameList,
   cast: nameList,

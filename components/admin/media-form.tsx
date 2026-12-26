@@ -102,6 +102,7 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
   const [description, setDescription] = useState(item?.description ?? "");
   const [rating, setRating] = useState(item?.rating?.toString() ?? "");
   const [duration, setDuration] = useState(item?.duration ?? "");
+  const [altTitles, setAltTitles] = useState(toLines(item?.details?.altTitles));
   const [studios, setStudios] = useState(toLines(item?.details?.studios));
   const [directors, setDirectors] = useState(toLines(item?.details?.directors));
   const [cast, setCast] = useState(toLines(item?.details?.cast));
@@ -211,6 +212,7 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
       ["duration", duration],
       ["posterUrl", posterUrl],
       ["genres", genres.length > 0],
+      ["altTitles", altTitles.trim()],
       ["studios", studios.trim()],
       ["directors", directors.trim()],
       ["cast", cast.trim()],
@@ -232,6 +234,7 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
     if (values.duration !== undefined) setDuration(values.duration);
     if (values.status !== undefined) setStatus(values.status);
     if (values.posterUrl !== undefined) setPosterUrl(values.posterUrl);
+    if (values.altTitles !== undefined) setAltTitles(toLines(values.altTitles));
     if (values.studios !== undefined) setStudios(toLines(values.studios));
     if (values.directors !== undefined) setDirectors(toLines(values.directors));
     if (values.cast !== undefined) setCast(toLines(values.cast));
@@ -449,6 +452,7 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
       okruChannel,
       cutEpisodes: item?.cutEpisodes ?? [],
       details: {
+        altTitles: fromLines(altTitles),
         studios: fromLines(studios),
         directors: fromLines(directors),
         cast: fromLines(cast),
@@ -645,6 +649,19 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Otros títulos"
+            htmlFor="altTitles"
+            hint="En otros idiomas o abreviado, uno por línea. Se muestran en la ficha (los tres primeros a la vista) y el buscador también los usa."
+            className="sm:col-span-2"
+          >
+            <Textarea
+              id="altTitles"
+              value={altTitles}
+              onChange={(event) => setAltTitles(event.target.value)}
+              rows={4}
+            />
+          </Field>
           <Field label="Estudio" htmlFor="studios" hint="Un nombre por línea.">
             <Textarea
               id="studios"

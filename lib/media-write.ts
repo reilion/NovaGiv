@@ -160,6 +160,7 @@ export async function writeMediaItem(
 
   // Same rule: only written when the caller sent them.
   if (input.details) {
+    item.alt_titles = input.details.altTitles;
     item.studios = input.details.studios;
     item.directors = input.details.directors;
     item.cast_members = input.details.cast;

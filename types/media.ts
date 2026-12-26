@@ -46,6 +46,8 @@ export interface MediaDetails {
   /** Minimum age; 0 is suitable for everyone, absent is unknown. */
   ageRating?: number;
   trailerYoutubeId?: string;
+  /** The title in other languages and its abbreviations. Searched, and listed on its page. */
+  altTitles: string[];
 }
 
 export interface MediaItem {

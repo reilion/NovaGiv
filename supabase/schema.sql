@@ -64,6 +64,9 @@ alter table media_items add column if not exists cut_episodes jsonb not null def
 -- as plain arrays: they are shown, searched and matched by `?credit=`, and
 -- nothing hangs off a person or a studio that would justify a table.
 alter table media_items add column if not exists studios text[] not null default '{}';
+-- The title in other languages, so the search finds "Shingeki no Kyojin" under
+-- "Attack on Titan". Also listed on the title's page.
+alter table media_items add column if not exists alt_titles text[] not null default '{}';
 alter table media_items add column if not exists directors text[] not null default '{}';
 alter table media_items add column if not exists cast_members text[] not null default '{}';
 -- Minimum age; 0 is suitable for everyone, null is unknown.
@@ -969,7 +972,7 @@ select
   -- query, and then one at a time — which is also how the JS search read them.
   public.normalize_search(
     m.title || E'\n' || coalesce(m.description, '') || E'\n' ||
-    array_to_string(m.studios || m.directors || m.cast_members, E'\n')
+    array_to_string(m.alt_titles || m.studios || m.directors || m.cast_members, E'\n')
   ) as search_text,
   public.stream_date_keys(ep.streamed_dates, m.first_streamed_at, m.last_streamed_at)
     as stream_dates,
@@ -1081,7 +1084,7 @@ begin
       and (v_type is null or c.type = v_type)
       and (v_genre is null or v_genre = any (c.genres_normalized))
       and (v_credit is null or v_credit = any (c.credits_normalized))
-      -- Title, description or credits, or any one of its episodes — reaching the
+      -- Title (in any language), description or credits, or any one of its episodes — reaching the
       -- episodes is what makes a catalog of dated streams findable at all: the
       -- collection is called "H1NMTSR", while what somebody remembers is the
       -- night they watched it. The exists() stops at the first match, and never
@@ -1305,8 +1308,8 @@ grant execute on function public.catalog_facets() to anon, authenticated;
 --   published, first_streamed_at, last_streamed_at, and optionally created_at
 --   for a new row). okru_channel_id / _name / _url are applied only when the
 --   key "okru_channel_id" is present, so a write that does not manage the link
---   cannot wipe it. studios / directors / cast_members / age_rating /
---   trailer_youtube_id follow the same rule, on the key "studios".
+--   cannot wipe it. alt_titles / studios / directors / cast_members /
+--   age_rating / trailer_youtube_id follow the same rule, on the key "studios".
 -- p_episodes: [{ episode_number, season_number, title, okru_embed_url,
 --   duration, thumbnail_url, streamed_at }], already normalized.
 -- p_claimed: ids of episode rows in OTHER collections that now live here.
@@ -1414,6 +1417,7 @@ begin
 
   if v_manage_details then
     update media_items set
+      alt_titles = array(select jsonb_array_elements_text(p_item->'alt_titles')),
       studios = array(select jsonb_array_elements_text(p_item->'studios')),
       directors = array(select jsonb_array_elements_text(p_item->'directors')),
       cast_members = array(select jsonb_array_elements_text(p_item->'cast_members')),

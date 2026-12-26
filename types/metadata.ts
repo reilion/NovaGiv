@@ -29,6 +29,7 @@ export interface MetadataFields {
   status?: MediaStatus;
   genres?: string[];
   posterUrl?: string;
+  altTitles?: string[];
   studios?: string[];
   directors?: string[];
   cast?: string[];

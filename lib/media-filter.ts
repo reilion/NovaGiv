@@ -156,14 +156,15 @@ function creditsOf({ details }: MediaItem): string[] {
 }
 
 /**
- * A collection matches when its own title, description or credits do, or when
- * any of its episodes do. Reaching the episodes is what makes a catalog of dated
+ * A collection matches when its own title (in any language), description or
+ * credits do, or when any of its episodes do. Reaching the episodes is what makes a catalog of dated
  * streams findable at all: the collection is called "H1NMTSR", while what
  * somebody remembers is the night they watched it.
  */
 function matchesSearch(item: MediaItem, query: string): boolean {
   if (normalizeSearch(item.title).includes(query)) return true;
   if (item.description && normalizeSearch(item.description).includes(query)) return true;
+  if (item.details?.altTitles.some((title) => normalizeSearch(title).includes(query))) return true;
   if (creditsOf(item).some((name) => normalizeSearch(name).includes(query))) return true;
 
   return (item.episodes ?? []).some((episode) => episodeHaystack(episode).includes(query));

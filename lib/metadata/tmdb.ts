@@ -243,6 +243,16 @@ export async function getTmdbFields(kind: TmdbKind, id: number): Promise<Metadat
             : undefined,
     genres: [...new Set(entry.genres.flatMap((genre) => GENRES_ES[genre.id] ?? []))],
     posterUrl: imageUrl(entry.poster_path, "w780"),
+    altTitles: [
+      ...new Set(
+        [
+          originalTitleOf(entry),
+          ...entry.translations.translations
+            .filter((t) => t.iso_639_1 === "en" || t.iso_639_1 === "es")
+            .map((t) => t.data.title || t.data.name || ""),
+        ].filter(Boolean)
+      ),
+    ],
     studios: namesOf(entry.production_companies, MAX_STUDIOS),
     directors: namesOf(
       kind === "movie"

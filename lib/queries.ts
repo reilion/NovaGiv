@@ -60,6 +60,7 @@ interface MediaItemRow {
   like_count: number | null;
   created_at: string;
   // Absent until supabase/schema.sql is re-run.
+  alt_titles?: string[];
   studios?: string[];
   directors?: string[];
   cast_members?: string[];
@@ -110,6 +111,7 @@ function mapMediaItem(row: MediaItemRow): MediaItem {
     likes: row.like_count ?? 0,
     createdAt: row.created_at,
     details: {
+      altTitles: row.alt_titles ?? [],
       studios: row.studios ?? [],
       directors: row.directors ?? [],
       cast: row.cast_members ?? [],

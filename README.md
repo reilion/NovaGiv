@@ -260,7 +260,11 @@ inline en escritorio desde un único componente
 que mantener. Debajo, los filtros activos aparecen como chips que se quitan uno a uno, con un
 «Limpiar todo» que vacía también el buscador y la pestaña.
 
-La búsqueda no mira solo el título de la colección: también su descripción y **los episodios**
+La ficha de cada título enlaza su estudio, dirección y reparto a `/?credit=<nombre>`: todo lo
+que hay de esa persona o estudio en el catálogo. No tiene lista en la barra, solo un chip para
+quitarlo.
+
+La búsqueda no mira solo el título de la colección: también su descripción, esos nombres y **los episodios**
 —su título y su fecha de stream, para que valga tanto «30 junio» como «2026-06-30»—. En un
 catálogo cuyo contenido real son streams sueltos, eso es lo que lo hace encontrable: la
 colección se llama «H1NMTSR», pero lo que alguien recuerda es la noche que vio. Cuando lo que

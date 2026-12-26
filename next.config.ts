@@ -5,8 +5,8 @@ import { imageHostPatterns } from "./lib/image-hosts";
 /**
  * Applied to every response. `frame-ancestors` (and its older twin,
  * X-Frame-Options) is what keeps the login form and /admin from being framed by
- * another site for clickjacking; `frame-src` lists the only two things this site
- * embeds: the ok.ru player and the Turnstile challenge.
+ * another site for clickjacking; `frame-src` lists the only things this site
+ * embeds: the ok.ru player, the Turnstile challenge and YouTube trailers.
  *
  * Deliberately not a full CSP yet: a `script-src` needs nonces wired through the
  * proxy, and getting it wrong breaks the site. These directives cannot.
@@ -16,7 +16,7 @@ const SECURITY_HEADERS = [
     key: "Content-Security-Policy",
     value: [
       "frame-ancestors 'none'",
-      "frame-src https://ok.ru https://challenges.cloudflare.com",
+      "frame-src https://ok.ru https://challenges.cloudflare.com https://www.youtube-nocookie.com",
       "base-uri 'self'",
       "form-action 'self'",
       "object-src 'none'",

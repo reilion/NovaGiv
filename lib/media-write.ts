@@ -158,6 +158,15 @@ export async function writeMediaItem(
     item.okru_channel_url = input.okruChannel?.url ?? null;
   }
 
+  // Same rule: only written when the caller sent them.
+  if (input.details) {
+    item.studios = input.details.studios;
+    item.directors = input.details.directors;
+    item.cast_members = input.details.cast;
+    item.age_rating = input.details.ageRating ?? null;
+    item.trailer_youtube_id = input.details.trailerYoutubeId ?? null;
+  }
+
   // Passed straight through — the form only ever carries this forward from
   // what it loaded, except extractEpisodeToCollection, which appends to it.
   item.cut_episodes = (input.cutEpisodes ?? []).map((cut) => ({

@@ -29,6 +29,11 @@ export interface MetadataFields {
   status?: MediaStatus;
   genres?: string[];
   posterUrl?: string;
+  studios?: string[];
+  directors?: string[];
+  cast?: string[];
+  ageRating?: number;
+  trailerYoutubeId?: string;
 }
 
 /**
@@ -43,6 +48,9 @@ export interface SpanishMatch {
   /** In Spanish, or absent. */
   description?: string;
   thumbnailUrl?: string;
+  /** AniList has no ratings by age, and TMDB's trailers may be in Spanish. */
+  ageRating?: number;
+  trailerYoutubeId?: string;
   /** Close enough to be picked without asking. */
   confident: boolean;
 }

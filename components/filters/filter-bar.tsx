@@ -56,6 +56,10 @@ function activeChipsOf(active: ActiveFilters): ActiveChip[] {
     chips.push({ key: "genre", label: active.genre, clear: { genre: null } });
   }
 
+  if (active.credit) {
+    chips.push({ key: "credit", label: active.credit, clear: { credit: null } });
+  }
+
   if (active.sort !== DEFAULT_SORT) {
     const label = SORT_OPTIONS.find((option) => option.value === active.sort)?.label;
     if (label) chips.push({ key: "sort", label, clear: { sort: null } });
@@ -94,6 +98,7 @@ export function FilterBar({ streamYears = [], genres = [] }: FilterBarProps) {
   const active: ActiveFilters = {
     tab: searchParams.get("tab") ?? "all",
     genre: searchParams.get("genre") ?? "all",
+    credit: searchParams.get("credit") ?? "",
     sort: searchParams.get("sort") ?? DEFAULT_SORT,
     year: searchParams.get("year") ?? "all",
     month: searchParams.get("month") ?? "all",
@@ -158,6 +163,7 @@ export function FilterBar({ streamYears = [], genres = [] }: FilterBarProps) {
       tab: null,
       q: null,
       genre: null,
+      credit: null,
       sort: null,
       year: null,
       month: null,

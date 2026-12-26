@@ -32,6 +32,22 @@ export interface Season {
   episodes: Episode[];
 }
 
+/**
+ * What is known about the title itself, beyond what the catalog draws on a
+ * card. Its own object because it is written as a block: a save that leaves it
+ * out leaves whatever is stored untouched.
+ */
+export interface MediaDetails {
+  studios: string[];
+  /** Directors, or the creators of a series. */
+  directors: string[];
+  /** Actors; the original voices for an anime. */
+  cast: string[];
+  /** Minimum age; 0 is suitable for everyone, absent is unknown. */
+  ageRating?: number;
+  trailerYoutubeId?: string;
+}
+
 export interface MediaItem {
   id: string;
   title: string;
@@ -86,6 +102,7 @@ export interface MediaItem {
    * the public site.
    */
   cutEpisodes?: CutEpisode[];
+  details?: MediaDetails;
 }
 
 /**
@@ -243,6 +260,8 @@ export interface MediaFormInput {
   okruChannel?: OkRuChannelRef | null;
   /** Episodes previously extracted out of this collection. Passed through as-is; the form never edits it. */
   cutEpisodes?: CutEpisode[];
+  /** Undefined leaves whatever is stored untouched, like `okruChannel`. */
+  details?: MediaDetails;
 }
 
 export const MEDIA_TYPE_LABELS: Record<MediaType, string> = {
@@ -263,6 +282,11 @@ export const MEDIA_TYPE_TAGS: Record<MediaType, string> = {
   karaoke: "Karaoke",
   variety: "Variado",
 };
+
+/** "+16", or "Todo público" for a title suitable for everyone. */
+export function ageRatingLabel(age: number): string {
+  return age > 0 ? `+${age}` : "Todo público";
+}
 
 export const MEDIA_STATUS_LABELS: Record<MediaStatus, string> = {
   ongoing: "En emisión",

@@ -31,6 +31,7 @@ import {
 
 import { GuestSyncBanner } from "@/components/auth/guest-sync-banner";
 import { LikeButton } from "@/components/player/like-button";
+import { TitleDetails } from "@/components/player/title-details";
 import { WatchLaterButton } from "@/components/player/watch-later-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +43,7 @@ import { formatStreamDate, formatStreamRange } from "@/lib/stream-date";
 import { formatLikesLabel, formatViews, formatViewsLabel } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
+  ageRatingLabel,
   canHoldVideoList,
   isMonthlyVariety,
   MEDIA_STATUS_LABELS,
@@ -506,6 +508,24 @@ export function MediaPlayer({
             <span className="label-caps rounded bg-primary px-1.5 py-0.5 text-primary-foreground">
               {MEDIA_TYPE_TAGS[item.type]}
             </span>
+            {item.details?.ageRating !== undefined && (
+              <span
+                className={cn(
+                  "label-caps rounded px-1.5 py-0.5",
+                  // From 16 up it is a warning, not one more tag.
+                  item.details.ageRating >= 16
+                    ? "bg-destructive text-white"
+                    : "bg-surface-high text-foreground"
+                )}
+                title={
+                  item.details.ageRating > 0
+                    ? `No recomendado para menores de ${item.details.ageRating} años`
+                    : undefined
+                }
+              >
+                {ageRatingLabel(item.details.ageRating)}
+              </span>
+            )}
             {item.genres.map((genre) => (
               <span
                 key={genre}
@@ -589,6 +609,8 @@ export function MediaPlayer({
           </button>
         </div>
       )}
+
+      <TitleDetails item={item} />
 
       {item.okruChannelUrl && (
         <a

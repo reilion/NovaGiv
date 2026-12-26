@@ -10,7 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { loadMetadata, searchMetadata, type LoadedMetadata } from "@/lib/actions/metadata";
 import { cn } from "@/lib/utils";
-import { MEDIA_STATUS_LABELS, MEDIA_TYPE_TAGS, type MediaType } from "@/types/media";
+import { youtubeWatchUrl } from "@/lib/youtube";
+import { ageRatingLabel, MEDIA_STATUS_LABELS, MEDIA_TYPE_TAGS, type MediaType } from "@/types/media";
 import type { MetadataCandidate, MetadataFields, MetadataKind } from "@/types/metadata";
 
 /** The form fields this panel can write to. */
@@ -33,6 +34,11 @@ const FIELD_LABELS: Record<FieldName, string> = {
   status: "Estado",
   genres: "Géneros",
   posterUrl: "Póster",
+  studios: "Estudio",
+  directors: "Dirección",
+  cast: "Reparto",
+  ageRating: "Edad",
+  trailerYoutubeId: "Tráiler",
 };
 const FIELD_ORDER = Object.keys(FIELD_LABELS) as FieldName[];
 
@@ -52,8 +58,15 @@ function kindForType(type: MediaType): MetadataKind {
 function displayValue(name: FieldName, values: AutofillValues): string {
   if (name === "type") return values.type ? MEDIA_TYPE_TAGS[values.type] : "";
   if (name === "status") return values.status ? MEDIA_STATUS_LABELS[values.status] : "";
-  if (name === "genres") return values.genres?.join(", ") ?? "";
-  return String(values[name] ?? "");
+  if (name === "ageRating") {
+    return values.ageRating !== undefined ? ageRatingLabel(values.ageRating) : "";
+  }
+  if (name === "trailerYoutubeId") {
+    return values.trailerYoutubeId ? youtubeWatchUrl(values.trailerYoutubeId) : "";
+  }
+  const value = values[name];
+  if (Array.isArray(value)) return value.join(", ");
+  return String(value ?? "");
 }
 
 /**
@@ -120,6 +133,8 @@ export function MetadataAutofill({
     ...base,
     title: match?.title ?? base.title,
     description: match?.description ?? base.description,
+    ageRating: match?.ageRating ?? base.ageRating,
+    trailerYoutubeId: match?.trailerYoutubeId ?? base.trailerYoutubeId,
   };
   const inEnglish = !match?.description && descriptionLanguage === "en";
   const offered = FIELD_ORDER.filter((name) => displayValue(name, values));
@@ -238,7 +253,8 @@ export function MetadataAutofill({
             {loaded.matches.length > 0 && (
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium text-foreground">
-                  ¿Cuál es en TMDB? De ahí salen el título y la descripción en español.
+                  ¿Cuál es en TMDB? De ahí salen los textos en español, la edad y el
+                  tráiler.
                 </p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {loaded.matches.map((option) => (
@@ -255,9 +271,9 @@ export function MetadataAutofill({
                 </div>
                 {differentYear && (
                   <p className="text-xs text-muted-foreground">
-                    Los años no coinciden. TMDB junta todas las temporadas en una ficha: si esto es
-                    una temporada posterior, el título y la descripción serán los de la serie
-                    completa.
+                    Los años no coinciden. TMDB junta todas las temporadas en una ficha, que es lo que
+                    quieres si la colección también las junta; si no, comprueba que sea el mismo
+                    anime.
                   </p>
                 )}
               </div>

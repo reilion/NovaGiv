@@ -30,6 +30,7 @@ export async function CatalogSection({ searchParams }: CatalogSectionProps) {
       tab: filters.type,
       q: filters.search,
       genre: filters.genre,
+      credit: filters.credit,
       sort: filters.sort,
       year: filters.year,
       month: filters.month,

@@ -7,6 +7,8 @@ export interface FilterParams {
   type: MediaType | "all";
   search: string;
   genre: string;
+  /** A studio, director or cast member, by name. Empty when unset. */
+  credit: string;
   sort: SortOption;
   /** Stream year ("2024"), or "all". */
   year: string;
@@ -58,6 +60,7 @@ export function parseFilterParams(searchParams: SearchParamsRecord): FilterParam
   return {
     type: (MEDIA_TYPES.has(type) ? type : "all") as FilterParams["type"],
     genre: str(searchParams.genre, "all").slice(0, MAX_TEXT_LENGTH),
+    credit: str(searchParams.credit, "").trim().slice(0, MAX_TEXT_LENGTH),
     sort: (SORTS.has(sort) ? sort : DEFAULT_SORT) as SortOption,
     search: str(searchParams.q, "").slice(0, MAX_TEXT_LENGTH),
     year: YEAR_PATTERN.test(year) ? year : "all",
@@ -147,15 +150,21 @@ export function matchingEpisodes(item: MediaItem, search: string): Episode[] {
   return filterEpisodes(item.episodes ?? [], search);
 }
 
+/** Everybody credited on a collection — what `?credit=` and the search look at. */
+function creditsOf({ details }: MediaItem): string[] {
+  return details ? [...details.studios, ...details.directors, ...details.cast] : [];
+}
+
 /**
- * A collection matches when its own title or description does, or when any of
- * its episodes do. Reaching the episodes is what makes a catalog of dated
+ * A collection matches when its own title, description or credits do, or when
+ * any of its episodes do. Reaching the episodes is what makes a catalog of dated
  * streams findable at all: the collection is called "H1NMTSR", while what
  * somebody remembers is the night they watched it.
  */
 function matchesSearch(item: MediaItem, query: string): boolean {
   if (normalizeSearch(item.title).includes(query)) return true;
   if (item.description && normalizeSearch(item.description).includes(query)) return true;
+  if (creditsOf(item).some((name) => normalizeSearch(name).includes(query))) return true;
 
   return (item.episodes ?? []).some((episode) => episodeHaystack(episode).includes(query));
 }
@@ -255,12 +264,13 @@ function streamKey(item: Streamed): string {
  */
 export function filterAndSortMedia(
   items: MediaItem[],
-  { type, search, genre, sort, year, month, from, to }: FilterParams
+  { type, search, genre, credit, sort, year, month, from, to }: FilterParams
 ): MediaItem[] {
   const query = normalizeSearch(search.trim());
   // Compared normalized, so `?genre=Fantasia` and `?genre=Fantasía` are one
   // filter — see the note on collectGenres.
   const genreKey = genre !== "all" ? normalizeSearch(genre.trim()) : "";
+  const creditKey = normalizeSearch(credit.trim());
   const yearNum = year !== "all" && /^\d{4}$/.test(year) ? Number(year) : undefined;
   const monthNum = month !== "all" && /^\d{1,2}$/.test(month) ? Number(month) : undefined;
   const hasRange = Boolean(from || to);
@@ -271,6 +281,9 @@ export function filterAndSortMedia(
   const filtered = items.filter((item) => {
     if (type !== "all" && item.type !== type) return false;
     if (genreKey && !item.genres.some((value) => normalizeSearch(value.trim()) === genreKey)) {
+      return false;
+    }
+    if (creditKey && !creditsOf(item).some((n) => normalizeSearch(n.trim()) === creditKey)) {
       return false;
     }
     if (query && !matchesSearch(item, query)) return false;

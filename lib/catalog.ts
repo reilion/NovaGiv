@@ -242,6 +242,9 @@ export async function getCatalogPage(
     p_to: filters.to || null,
     p_limit: CATALOG_PAGE_SIZE,
     p_offset: start,
+    // Only sent when used, so a database that has not re-run the schema yet
+    // keeps serving everything else.
+    ...(filters.credit ? { p_credit: filters.credit } : {}),
   });
 
   if (error || !data) {

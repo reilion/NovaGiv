@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { isAllowedImageUrl } from "@/lib/image-hosts";
 import { toOkRuEmbedUrl } from "@/lib/okru";
+import { youtubeIdFrom } from "@/lib/youtube";
 import type { MediaFormInput } from "@/types/media";
 
 /**
@@ -87,6 +88,29 @@ const channelSchema = z.object({
   ),
 });
 
+const nameList = z.array(z.string().trim().min(1).max(120)).max(30);
+
+const detailsSchema = z.object({
+  studios: nameList,
+  directors: nameList,
+  cast: nameList,
+  ageRating: optionalNumber(z.number().int().min(0).max(21)),
+  /** Any YouTube link the admin may paste, stored as the bare id. */
+  trailerYoutubeId: z.preprocess(
+    (value) => (typeof value === "string" ? value.trim() || undefined : value),
+    z
+      .string()
+      .max(500)
+      .transform((value, context) => {
+        const id = youtubeIdFrom(value);
+        if (id) return id;
+        context.addIssue({ code: "custom", message: "El tráiler debe ser un enlace de YouTube." });
+        return z.NEVER;
+      })
+      .optional()
+  ),
+});
+
 export const mediaFormInputSchema = z.object({
   id: z.uuid().optional(),
   title: z.string().trim().min(1, "El título es obligatorio.").max(300),
@@ -120,6 +144,7 @@ export const mediaFormInputSchema = z.object({
   streamedAt: streamDate,
   okruChannel: channelSchema.nullable().optional(),
   cutEpisodes: z.array(cutEpisodeSchema).max(2000).optional(),
+  details: detailsSchema.optional(),
 });
 
 /**

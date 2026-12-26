@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AnimeDetails } from "@/lib/metadata/anilist";
+import { minimumAge } from "@/lib/metadata/age-rating";
 import { formatMinutes, hasCjk, titleKey } from "@/lib/metadata/format";
 import type { MetadataCandidate, MetadataFields, SpanishMatch } from "@/types/metadata";
 
@@ -14,6 +15,8 @@ const TIMEOUT_MS = 8_000;
 const SPANISH_REGIONS = ["MX", "ES"];
 const ANIMATION_GENRE_ID = 16;
 const MAX_MATCHES = 5;
+const MAX_STUDIOS = 3;
+const MAX_CAST = 8;
 
 export type TmdbKind = "movie" | "tv";
 
@@ -79,6 +82,19 @@ interface TmdbDetails extends TmdbBase {
       data: { title?: string; name?: string; overview?: string };
     }[];
   };
+  videos: {
+    results: { key: string; site: string; type: string; official: boolean; iso_639_1: string }[];
+  };
+  production_companies: { name: string }[];
+  // Movies.
+  credits?: { cast: { name: string }[]; crew: { name: string; job: string }[] };
+  release_dates?: {
+    results: { iso_3166_1: string; release_dates: { certification: string }[] }[];
+  };
+  // Series.
+  created_by?: { name: string }[];
+  aggregate_credits?: { cast: { name: string }[] };
+  content_ratings?: { results: { iso_3166_1: string; rating: string }[] };
 }
 
 export function isTmdbConfigured(): boolean {
@@ -128,8 +144,41 @@ async function search(kind: TmdbKind, query: string): Promise<TmdbSearchResult[]
 function details(kind: TmdbKind, id: number): Promise<TmdbDetails> {
   return get<TmdbDetails>(`/${kind}/${id}`, {
     language: "es-MX",
-    append_to_response: "translations",
+    append_to_response:
+      kind === "movie"
+        ? "translations,videos,credits,release_dates"
+        : "translations,videos,aggregate_credits,content_ratings",
+    // Otherwise only videos tagged es-MX come back, which is almost none.
+    include_video_language: "es,en,ja,null",
   });
+}
+
+function ageRatingOf(entry: TmdbDetails): number | undefined {
+  return minimumAge([
+    ...(entry.release_dates?.results ?? []).flatMap((country) =>
+      country.release_dates.map((release) => ({
+        country: country.iso_3166_1,
+        code: release.certification,
+      }))
+    ),
+    ...(entry.content_ratings?.results ?? []).map((rating) => ({
+      country: rating.iso_3166_1,
+      code: rating.rating,
+    })),
+  ]);
+}
+
+/** A trailer on YouTube: in Spanish if there is one, official before fan-made. */
+function trailerOf(entry: TmdbDetails): string | undefined {
+  const rank = (video: TmdbDetails["videos"]["results"][number]) =>
+    (video.iso_639_1 === "es" ? 4 : video.iso_639_1 === "en" ? 2 : 0) + (video.official ? 1 : 0);
+  return entry.videos.results
+    .filter((video) => video.site === "YouTube" && video.type === "Trailer")
+    .sort((a, b) => rank(b) - rank(a))[0]?.key;
+}
+
+function namesOf(people: { name: string }[] | undefined, limit: number): string[] {
+  return [...new Set((people ?? []).map((person) => person.name))].slice(0, limit);
 }
 
 /**
@@ -194,6 +243,16 @@ export async function getTmdbFields(kind: TmdbKind, id: number): Promise<Metadat
             : undefined,
     genres: [...new Set(entry.genres.flatMap((genre) => GENRES_ES[genre.id] ?? []))],
     posterUrl: imageUrl(entry.poster_path, "w780"),
+    studios: namesOf(entry.production_companies, MAX_STUDIOS),
+    directors: namesOf(
+      kind === "movie"
+        ? entry.credits?.crew.filter((person) => person.job === "Director")
+        : entry.created_by,
+      MAX_CAST
+    ),
+    cast: namesOf((entry.credits ?? entry.aggregate_credits)?.cast, MAX_CAST),
+    ageRating: ageRatingOf(entry),
+    trailerYoutubeId: trailerOf(entry),
   };
 }
 
@@ -266,7 +325,8 @@ export async function findSpanishMatches(anime: AnimeDetails): Promise<SpanishMa
 
   return Promise.all(
     ranked.map(async ({ entry, score: points }, index) => {
-      const texts = localizedTexts(await details(kind, entry.id));
+      const full = await details(kind, entry.id);
+      const texts = localizedTexts(full);
       return {
         id: entry.id,
         title: texts.title,
@@ -274,6 +334,8 @@ export async function findSpanishMatches(anime: AnimeDetails): Promise<SpanishMa
         year: yearOf(entry),
         description: texts.overview,
         thumbnailUrl: imageUrl(entry.poster_path, "w92"),
+        ageRating: ageRatingOf(full),
+        trailerYoutubeId: trailerOf(full),
         // Title and year both agree, and nothing else fits as well.
         confident: index === 0 && points === 5 && ranked[1]?.score !== 5,
       };

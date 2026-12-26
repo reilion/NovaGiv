@@ -33,6 +33,7 @@ import type { GenreCount } from "@/lib/media-filter";
 import { formatStreamDate, formatStreamRange, parseStreamTitle } from "@/lib/stream-date";
 import { normalizeSearch, slugify } from "@/lib/text";
 import { cn } from "@/lib/utils";
+import { youtubeWatchUrl } from "@/lib/youtube";
 import {
   canHoldVideoList,
   isMonthlyVariety,
@@ -70,6 +71,14 @@ interface EpisodeDraft extends EpisodeInput {
   key: string;
 }
 
+/** Names are edited one per line: a studio's may carry a comma ("Toei Animation Co., Ltd."). */
+const toLines = (names: string[] | undefined) => (names ?? []).join("\n");
+const fromLines = (text: string) =>
+  text
+    .split("\n")
+    .map((name) => name.trim())
+    .filter(Boolean);
+
 let draftKeySeq = 0;
 function nextDraftKey() {
   draftKeySeq += 1;
@@ -93,6 +102,13 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
   const [description, setDescription] = useState(item?.description ?? "");
   const [rating, setRating] = useState(item?.rating?.toString() ?? "");
   const [duration, setDuration] = useState(item?.duration ?? "");
+  const [studios, setStudios] = useState(toLines(item?.details?.studios));
+  const [directors, setDirectors] = useState(toLines(item?.details?.directors));
+  const [cast, setCast] = useState(toLines(item?.details?.cast));
+  const [ageRating, setAgeRating] = useState(item?.details?.ageRating?.toString() ?? "");
+  const [trailer, setTrailer] = useState(
+    item?.details?.trailerYoutubeId ? youtubeWatchUrl(item.details.trailerYoutubeId) : ""
+  );
   const [okRuEmbedUrl, setOkRuEmbedUrl] = useState(item?.okRuEmbedUrl ?? "");
   // Single-video collections (a movie extracted from a channel, say) keep the
   // stream date here; episodic ones derive it from their episodes.
@@ -195,6 +211,11 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
       ["duration", duration],
       ["posterUrl", posterUrl],
       ["genres", genres.length > 0],
+      ["studios", studios.trim()],
+      ["directors", directors.trim()],
+      ["cast", cast.trim()],
+      ["ageRating", ageRating],
+      ["trailerYoutubeId", trailer.trim()],
       // Always has a value; it was only *chosen* on a saved or imported title.
       ["type", item || initialValues?.type],
       ["status", item],
@@ -211,6 +232,13 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
     if (values.duration !== undefined) setDuration(values.duration);
     if (values.status !== undefined) setStatus(values.status);
     if (values.posterUrl !== undefined) setPosterUrl(values.posterUrl);
+    if (values.studios !== undefined) setStudios(toLines(values.studios));
+    if (values.directors !== undefined) setDirectors(toLines(values.directors));
+    if (values.cast !== undefined) setCast(toLines(values.cast));
+    if (values.ageRating !== undefined) setAgeRating(String(values.ageRating));
+    if (values.trailerYoutubeId !== undefined) {
+      setTrailer(youtubeWatchUrl(values.trailerYoutubeId));
+    }
     if (values.type !== undefined) {
       setType(values.type);
       // A movie without this switch drops its video list on save.
@@ -420,6 +448,13 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
       published,
       okruChannel,
       cutEpisodes: item?.cutEpisodes ?? [],
+      details: {
+        studios: fromLines(studios),
+        directors: fromLines(directors),
+        cast: fromLines(cast),
+        ageRating: ageRating ? Number(ageRating) : undefined,
+        trailerYoutubeId: trailer.trim() || undefined,
+      },
       episodes: usesList
         ? episodes.map((episode) => ({
             seasonNumber: episode.seasonNumber,
@@ -596,6 +631,73 @@ export function MediaForm({ item, initialValues, genreOptions = [] }: MediaFormP
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               rows={3}
+            />
+          </Field>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Ficha</CardTitle>
+          <CardDescription>
+            Opcional. En la ficha pública, cada nombre enlaza a todo lo que tengas suyo en el
+            catálogo.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <Field label="Estudio" htmlFor="studios" hint="Un nombre por línea.">
+            <Textarea
+              id="studios"
+              value={studios}
+              onChange={(event) => setStudios(event.target.value)}
+              rows={2}
+            />
+          </Field>
+          <Field
+            label="Dirección"
+            htmlFor="directors"
+            hint="Un nombre por línea. En una serie, quienes la crearon."
+          >
+            <Textarea
+              id="directors"
+              value={directors}
+              onChange={(event) => setDirectors(event.target.value)}
+              rows={2}
+            />
+          </Field>
+          <Field
+            label="Reparto o voces"
+            htmlFor="cast"
+            hint="Un nombre por línea."
+            className="sm:col-span-2"
+          >
+            <Textarea
+              id="cast"
+              value={cast}
+              onChange={(event) => setCast(event.target.value)}
+              rows={4}
+            />
+          </Field>
+          <Field
+            label="Edad mínima"
+            htmlFor="ageRating"
+            hint="0 = todo público. Vacío = sin clasificar."
+          >
+            <Input
+              id="ageRating"
+              type="number"
+              min={0}
+              max={21}
+              value={ageRating}
+              onChange={(event) => setAgeRating(event.target.value)}
+            />
+          </Field>
+          <Field label="Tráiler (YouTube)" htmlFor="trailer">
+            <Input
+              id="trailer"
+              value={trailer}
+              onChange={(event) => setTrailer(event.target.value)}
+              placeholder="https://www.youtube.com/watch?v=..."
             />
           </Field>
         </CardContent>

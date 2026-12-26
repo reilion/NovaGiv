@@ -60,6 +60,15 @@ alter table media_items add column if not exists view_count int not null default
 -- bookkeeping only: [{season_number, episode_number, title, cut_to_title,
 -- cut_to_media_item_id}], read only by getMediaItemById.
 alter table media_items add column if not exists cut_episodes jsonb not null default '[]'::jsonb;
+-- What is known about the title itself (MediaDetails in types/media.ts). Names
+-- as plain arrays: they are shown, searched and matched by `?credit=`, and
+-- nothing hangs off a person or a studio that would justify a table.
+alter table media_items add column if not exists studios text[] not null default '{}';
+alter table media_items add column if not exists directors text[] not null default '{}';
+alter table media_items add column if not exists cast_members text[] not null default '{}';
+-- Minimum age; 0 is suitable for everyone, null is unknown.
+alter table media_items add column if not exists age_rating int;
+alter table media_items add column if not exists trailer_youtube_id text;
 
 -- Runs once, when the flag is introduced: back then every linked collection was
 -- the channel's only one, so all of them are primary. Guarded so a later re-run
@@ -950,13 +959,18 @@ select
   (m.view_count + coalesce(ep.view_total, 0))::int as total_view_count,
   (m.like_count + coalesce(ep.like_total, 0))::int as total_like_count,
   public.normalize_genres(m.genres) as genres_normalized,
+  -- Studios, directors and cast together, folded the same way as the genres:
+  -- `?credit=` does not care in which of the three a name appears.
+  public.normalize_genres(m.studios || m.directors || m.cast_members) as credits_normalized,
   -- The collection's own searchable text. Its episodes' is deliberately not
   -- folded in here: building it would mean concatenating every episode title in
   -- the catalog on every request, including the vast majority that carry no
   -- search at all. search_media reaches for the episodes only when there is a
   -- query, and then one at a time — which is also how the JS search read them.
-  public.normalize_search(m.title || E'\n' || coalesce(m.description, ''))
-    as search_text,
+  public.normalize_search(
+    m.title || E'\n' || coalesce(m.description, '') || E'\n' ||
+    array_to_string(m.studios || m.directors || m.cast_members, E'\n')
+  ) as search_text,
   public.stream_date_keys(ep.streamed_dates, m.first_streamed_at, m.last_streamed_at)
     as stream_dates,
   public.stream_month_keys(ep.streamed_dates, m.first_streamed_at, m.last_streamed_at)
@@ -1001,7 +1015,10 @@ create index if not exists media_items_published_streamed_idx
 -- clamped or normalized before it reaches a query: p_limit has a ceiling, the
 -- sort falls back to the default, and the search is compared with strpos()
 -- rather than LIKE, so a `%` typed into the box is a literal percent sign.
+-- The version without p_credit is dropped too, so the two can't coexist as
+-- overloads and leave PostgREST unable to choose.
 drop function if exists public.search_media(text, text, text, text, int, int, date, date, int, int);
+drop function if exists public.search_media(text, text, text, text, int, int, date, date, int, int, text);
 create function public.search_media(
   p_type text default 'all',
   p_search text default '',
@@ -1012,7 +1029,8 @@ create function public.search_media(
   p_from date default null,
   p_to date default null,
   p_limit int default 24,
-  p_offset int default 0
+  p_offset int default 0,
+  p_credit text default null
 )
 returns json
 language plpgsql
@@ -1025,6 +1043,7 @@ declare
                     when coalesce(btrim(p_genre), 'all') in ('all', '') then null
                     else nullif(public.normalize_search(btrim(p_genre)), '')
                   end;
+  v_credit text := nullif(public.normalize_search(btrim(coalesce(p_credit, ''))), '');
   v_type text := nullif(coalesce(btrim(p_type), 'all'), 'all');
   v_sort text := coalesce(nullif(btrim(p_sort), ''), 'streamed');
   v_limit int := least(greatest(coalesce(p_limit, 24), 1), 60);
@@ -1061,7 +1080,8 @@ begin
     where c.published
       and (v_type is null or c.type = v_type)
       and (v_genre is null or v_genre = any (c.genres_normalized))
-      -- Title or description, or any one of its episodes — reaching the
+      and (v_credit is null or v_credit = any (c.credits_normalized))
+      -- Title, description or credits, or any one of its episodes — reaching the
       -- episodes is what makes a catalog of dated streams findable at all: the
       -- collection is called "H1NMTSR", while what somebody remembers is the
       -- night they watched it. The exists() stops at the first match, and never
@@ -1196,8 +1216,8 @@ begin
 end;
 $$;
 
-revoke all on function public.search_media(text, text, text, text, int, int, date, date, int, int) from public;
-grant execute on function public.search_media(text, text, text, text, int, int, date, date, int, int)
+revoke all on function public.search_media(text, text, text, text, int, int, date, date, int, int, text) from public;
+grant execute on function public.search_media(text, text, text, text, int, int, date, date, int, int, text)
   to anon, authenticated;
 
 -- What the filter bar lists: the genres actually present in the catalog with
@@ -1285,7 +1305,8 @@ grant execute on function public.catalog_facets() to anon, authenticated;
 --   published, first_streamed_at, last_streamed_at, and optionally created_at
 --   for a new row). okru_channel_id / _name / _url are applied only when the
 --   key "okru_channel_id" is present, so a write that does not manage the link
---   cannot wipe it.
+--   cannot wipe it. studios / directors / cast_members / age_rating /
+--   trailer_youtube_id follow the same rule, on the key "studios".
 -- p_episodes: [{ episode_number, season_number, title, okru_embed_url,
 --   duration, thumbnail_url, streamed_at }], already normalized.
 -- p_claimed: ids of episode rows in OTHER collections that now live here.
@@ -1312,6 +1333,7 @@ as $$
 declare
   v_id uuid := p_id;
   v_manage_channel boolean := p_item ? 'okru_channel_id';
+  v_manage_details boolean := p_item ? 'studios';
   v_channel text := nullif(p_item->>'okru_channel_id', '');
   v_primary boolean;
   v_affected uuid[];
@@ -1388,6 +1410,16 @@ begin
       coalesce(p_item->'cut_episodes', '[]'::jsonb)
     )
     returning id into v_id;
+  end if;
+
+  if v_manage_details then
+    update media_items set
+      studios = array(select jsonb_array_elements_text(p_item->'studios')),
+      directors = array(select jsonb_array_elements_text(p_item->'directors')),
+      cast_members = array(select jsonb_array_elements_text(p_item->'cast_members')),
+      age_rating = (p_item->>'age_rating')::int,
+      trailer_youtube_id = p_item->>'trailer_youtube_id'
+    where id = v_id;
   end if;
 
   -- Plays recorded so far for these videos, looked up across the whole table

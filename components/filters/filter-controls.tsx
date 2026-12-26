@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 export interface ActiveFilters {
   tab: string;
   genre: string;
+  /** Set from a title's credits, not from a control here; "" when unset. */
+  credit: string;
   sort: string;
   year: string;
   month: string;

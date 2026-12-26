@@ -59,6 +59,12 @@ interface MediaItemRow {
   view_count: number | null;
   like_count: number | null;
   created_at: string;
+  // Absent until supabase/schema.sql is re-run.
+  studios?: string[];
+  directors?: string[];
+  cast_members?: string[];
+  age_rating?: number | null;
+  trailer_youtube_id?: string | null;
   episodes: EpisodeRow[] | null;
 }
 
@@ -103,6 +109,13 @@ function mapMediaItem(row: MediaItemRow): MediaItem {
     views: row.view_count ?? 0,
     likes: row.like_count ?? 0,
     createdAt: row.created_at,
+    details: {
+      studios: row.studios ?? [],
+      directors: row.directors ?? [],
+      cast: row.cast_members ?? [],
+      ageRating: row.age_rating ?? undefined,
+      trailerYoutubeId: row.trailer_youtube_id ?? undefined,
+    },
     episodes: row.episodes?.length
       ? row.episodes
           .map(mapEpisode)
